@@ -17,6 +17,10 @@ export function validateCheckin(obj) {
   if (!isObj(obj.coverage) || typeof obj.coverage.before !== "number" || typeof obj.coverage.after !== "number") errors.push("coverage");
   if (obj.blockers !== undefined && !Array.isArray(obj.blockers)) errors.push("blockers");
   if (obj.excluded !== undefined && !Array.isArray(obj.excluded)) errors.push("excluded");
+  for (const key of ["decisions", "silent_reviews", "blockers", "excluded"]) {
+    if (!Array.isArray(obj[key])) continue;
+    obj[key].forEach((el, i) => { if (!isObj(el)) errors.push(`${key}[${i}]`); });
+  }
   return { ok: errors.length === 0, errors };
 }
 

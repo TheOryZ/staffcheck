@@ -66,3 +66,11 @@ writeFileSync(a.slice("--print-to-pdf=".length), "%PDF-fake");`);
   assert.equal(exportPdf(SAMPLE, "en", out, { PATH: "", STAFFCHECK_BROWSER: fake }).pdf, true);
   assert.ok(!existsSync(join(dir, "brief.html")));
 });
+
+test("validateCheckin rejects non-object array elements with their index (review #15)", () => {
+  assert.ok(validateCheckin({ ...SAMPLE, decisions: [null] }).errors.includes("decisions[0]"));
+  assert.ok(validateCheckin({ ...SAMPLE, silent_reviews: [SAMPLE.silent_reviews[0], "x"] }).errors.includes("silent_reviews[1]"));
+  assert.ok(validateCheckin({ ...SAMPLE, blockers: [1] }).errors.includes("blockers[0]"));
+  assert.ok(validateCheckin({ ...SAMPLE, excluded: [[]] }).errors.includes("excluded[0]"));
+  assert.equal(validateCheckin(SAMPLE).ok, true);
+});
