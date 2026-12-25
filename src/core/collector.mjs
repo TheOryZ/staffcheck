@@ -59,8 +59,7 @@ function resolveScope(cwd, opts, branch, now) {
   if (wm.last_checkin_sha && g.resolveSha(cwd, wm.last_checkin_sha)) {
     return { scope: "watermark", from: wm.last_checkin_sha, sinceIso: wm.last_checkin_ts ?? iso(now - DAY), branchOnly: true };
   }
-  const dayStart = new Date(now).toISOString().slice(0, 10) + "T00:00:00.000Z";
-  const starts = readEvents(cwd, { sinceIso: dayStart, branch }).filter((e) => e.type === "session_start" && e.data?.base_sha);
+    const starts = readEvents(cwd, { sinceIso: iso(now - DAY), branch }).filter((e) => e.type === "session_start" && e.data?.base_sha);
   const base = starts[0] ? g.resolveSha(cwd, starts[0].data.base_sha) : null;
   return { scope: "watermark", from: base ?? g.shaAtOrBefore(cwd, iso(now - DAY)), sinceIso: iso(now - DAY), branchOnly: true };
 }

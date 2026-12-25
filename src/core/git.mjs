@@ -37,6 +37,10 @@ export function headSha(cwd) {
   return line(git(cwd, ["rev-parse", "--short=7", "HEAD"]));
 }
 
+export function fullHeadSha(cwd) {
+  return line(git(cwd, ["rev-parse", "HEAD"]));
+}
+
 export function mainBranch(cwd) {
   const origin = line(git(cwd, ["symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD"]));
   if (origin) return origin;

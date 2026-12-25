@@ -115,3 +115,12 @@ test("install refuses unparseable claude settings with exit 1", () => {
   assert.equal(res.code, 1);
   assert.equal(readFileSync(join(dir, "settings.json"), "utf8"), "{ nope");
 });
+
+test("mark-done stores the full sha (review #10)", () => {
+  makeTempHome();
+  const r = makeTempRepo({ "a.js": "const a = 1;\n" });
+  runCli(["mark-done"], { cwd: r.dir });
+  const sha = r.git("rev-parse", "HEAD");
+  const st = JSON.parse(readFileSync(join(projectDir(r.dir), "state.json"), "utf8"));
+  assert.equal(st.branches.main.last_checkin_sha, sha);
+});

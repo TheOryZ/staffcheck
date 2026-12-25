@@ -163,3 +163,13 @@ test("meta.diff_truncated is set when git output overflows", () => {
   process.env.STAFFCHECK_GIT_MAXBUFFER = "1024";
   try { assert.equal(collect(r.dir, { scope: "since", since: base }).meta.diff_truncated, true); } finally { delete process.env.STAFFCHECK_GIT_MAXBUFFER; }
 });
+
+test("fallback anchor uses a rolling 24h window, not UTC midnight (review #14)", () => {
+  makeTempHome();
+  const r = makeTempRepo({ "a.js": "const a = 1;\n" });
+  const base = headSha(r.dir);
+  r.commit("later", { "b.js": "const b = 1;\n" });
+  const now = new Date("2026-12-25T01:00:00Z");
+  appendEvent(r.dir, { ts: "2026-12-24T22:00:00Z", adapter: "claude-code", type: "session_start", branch: currentBranch(r.dir), data: { base_sha: base } });
+  assert.equal(collect(r.dir, { now }).meta.from_sha, base);
+});
