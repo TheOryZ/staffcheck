@@ -1,5 +1,7 @@
 # staffcheck
 
+**English** · [Türkçe](README.tr.md)
+
 > A calm, 3-minute **Staff Engineer check-in** for people who code with AI agents.
 
 AI agents ship code fast, but you slowly lose the mental model of what was decided: the decisions you approved *and* the **silent micro-decisions** the agent made alone (an in-memory cache, a hardcoded timeout, a swallowed exception, a security default). That gap is **comprehension debt**.
