@@ -4,16 +4,22 @@ import { join, resolve } from "node:path";
 import { repoRoot } from "./paths.mjs";
 
 
-export function git(cwd, args) {
+function run(cwd, args) {
+  const maxBuffer = Number(process.env.STAFFCHECK_GIT_MAXBUFFER) || 256 * 1024 * 1024;
   try {
     // Neutralise user diff config (mnemonic/no prefixes, external diff tools) so parsing is stable.
-    return execFileSync("git", ["-c", "core.quotepath=false", "-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false", ...args], {
-      cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, windowsHide: true,
+    const out = execFileSync("git", ["-c", "core.quotepath=false", "-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false", ...args], {
+      cwd, encoding: "utf8", maxBuffer, windowsHide: true,
       stdio: ["ignore", "pipe", "ignore"],
     });
-  } catch {
-    return null;
+    return { out, overflow: false };
+  } catch (e) {
+    return { out: null, overflow: e?.code === "ENOBUFS" || e?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" };
   }
+}
+
+export function git(cwd, args) {
+  return run(cwd, args).out;
 }
 
 const line = (s) => (s == null ? null : s.trim() || null);
@@ -29,6 +35,10 @@ export function currentBranch(cwd) {
 
 export function headSha(cwd) {
   return line(git(cwd, ["rev-parse", "--short=7", "HEAD"]));
+}
+
+export function fullHeadSha(cwd) {
+  return line(git(cwd, ["rev-parse", "HEAD"]));
 }
 
 export function mainBranch(cwd) {
@@ -105,13 +115,18 @@ function addedFiles(cwd, lsArgs) {
 }
 
 export function netDiff(cwd, fromSha) {
-  if (!isRepo(cwd)) return { files: [] };
+  if (!isRepo(cwd)) return { files: [], truncated: false };
+  let truncated = false;
   const hasCommits = headSha(cwd) !== null;
   const files = [];
   if (hasCommits && fromSha) {
     const base = ["diff", "-w", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", fromSha];
-    const numstat = git(cwd, [...base, "--numstat"]) ?? "";
-    const patches = splitPatches(git(cwd, base) ?? "");
+    const numRun = run(cwd, [...base, "--numstat"]);
+    if (numRun.overflow) truncated = true;
+    const numstat = numRun.out ?? "";
+    const patchRun = run(cwd, base);
+    if (patchRun.overflow) truncated = true;
+    const patches = splitPatches(patchRun.out ?? "");
     for (const l of numstat.split("\n").filter(Boolean)) {
       const m = l.match(/^(\S+)\t(\S+)\t(.+)$/);
       if (!m) continue;
@@ -139,7 +154,7 @@ export function netDiff(cwd, fromSha) {
     // The empty-tree hash is not resolvable by every git version, so avoid it.
     files.push(...addedFiles(cwd, ["--cached", "--others"]));
   }
-  return { files };
+  return { files, truncated };
 }
 
 // Read branch and short HEAD sha straight from .git (no process spawn, ~1 ms).

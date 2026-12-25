@@ -1,4 +1,6 @@
-import { writeFileSync } from "node:fs";
+import { writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { projectDir } from "../core/paths.mjs";
 import { renderAdr, renderMarkdown, writeAdr } from "../core/adr.mjs";
 import { exportPdf, renderHtml, validateCheckin } from "../core/reporter.mjs";
 import { t } from "../i18n/index.mjs";
@@ -26,6 +28,14 @@ export default async function exportCmd(args, io) {
   const lang = langOf(args, result.meta.lang === "tr" ? "tr" : result.meta.lang === "en" ? "en" : undefined);
   const format = typeof f.format === "string" ? f.format : "md";
   const out = typeof f.out === "string" ? f.out : null;
+  // Generated artefacts default to the project state dir, never the work tree.
+  const defaultOut = (name) => {
+    const base = projectDir(process.cwd());
+    if (!base) return name;
+    const dir = join(base, "reports");
+    mkdirSync(dir, { recursive: true });
+    return join(dir, name);
+  };
   const wrote = (p) => io.out(t("export.written", { path: p }, lang) + "\n");
 
   switch (format) {
@@ -35,13 +45,13 @@ export default async function exportCmd(args, io) {
       return 0;
     }
     case "html": {
-      const p = out ?? "staffcheck-brief.html";
+      const p = out ?? defaultOut("staffcheck-brief.html");
       writeFileSync(p, renderHtml(result, lang));
       wrote(p);
       return 0;
     }
     case "pdf": {
-      const r = exportPdf(result, lang, out ?? "staffcheck-brief.pdf");
+      const r = exportPdf(result, lang, out ?? defaultOut("staffcheck-brief.pdf"));
       if (r.pdf) wrote(r.pdfPath);
       else { wrote(r.html); io.out(r.hint + "\n"); }
       return 0;

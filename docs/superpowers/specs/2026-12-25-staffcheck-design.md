@@ -74,7 +74,7 @@ As in the brief §3, minus `adapters/cursor.mjs` and `adapters/antigravity.mjs` 
 {
   "schema_version": 1,
   "meta": { "repo":"", "branch":"", "scope":"watermark|pr|weekly|since", "from_sha":"", "to_sha":"HEAD", "generated_at":"", "lang":"en|tr",
-            "truncated":false, "bytes":0, "anchor_unresolved":false, "stats":{"files":0,"insertions":0,"deletions":0} },
+            "truncated":false, "bytes":0, "anchor_unresolved":false, "diff_truncated":false, "stats":{"files":0,"insertions":0,"deletions":0} },
   "hitl_events": [ { "id":"h1", "ts":"", "age_hours":0, "needs_priming":false, "type":"hitl_decision|plan_approved",
                      "question":"", "options":[], "chosen":"", "related_files":[] } ],
   "silent_candidates": [ { "id":"s1", "file":"", "lines":"12-30", "category":"security|data|resilience|dependency|business",

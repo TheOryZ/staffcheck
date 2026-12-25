@@ -8,9 +8,12 @@ const CATEGORIES = [
 const DEPENDENCY_FILE = /(^|\/)(package\.json|pyproject\.toml|go\.mod|Cargo\.toml|Dockerfile|[^/]+\.csproj)$/i;
 const LOCKFILES = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/;
 
+// Words that are prefixes of unrelated common words get a negative lookahead.
+const NOT_FOLLOWED_BY = { auth: "or", lock: "ale" };
+
 const compiled = CATEGORIES.map((c) => ({
   ...c,
-  res: c.words.map((w) => [w, new RegExp(`(?<![A-Za-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i")]),
+  res: c.words.map((w) => [w, new RegExp(`(?<![A-Za-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${NOT_FOLLOWED_BY[w] ? `(?!${NOT_FOLLOWED_BY[w]})` : ""}`, "i")]),
 }));
 
 export function changedLines(patch) {

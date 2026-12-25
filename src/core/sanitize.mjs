@@ -6,7 +6,7 @@ const RULES = [
   [/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g, "[REDACTED]"],
   [/\bsk-[A-Za-z0-9_-]{10,}\b/g, "[REDACTED]"],
   [/\bAKIA[0-9A-Z]{16}\b/g, "[REDACTED]"],
-  [/\b([A-Za-z0-9_]*(?:api[_-]?key|token|secret|password|passwd|credential)[A-Za-z0-9_]*)\s*[:=]\s*("[^"]*"|'[^']*'|\S+)/gi, "$1=[REDACTED]"],
+  [/\b([A-Za-z0-9_]*(?:api[_-]?key|token|secret|password|passwd|credential)[A-Za-z0-9_]*)\s*[:=](?![=>])\s*("[^"]*"|'[^']*'|\S+)/gi, "$1=[REDACTED]"],
 ];
 
 export function redact(s) {

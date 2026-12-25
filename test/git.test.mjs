@@ -102,3 +102,11 @@ test("user diff config cannot blank the patches (review #2)", () => {
     assert.ok(f.patch.includes("@@"), k);
   }
 });
+test("netDiff reports truncated when git output exceeds maxBuffer", () => {
+  const r = makeTempRepo({ "a.txt": "one\n" });
+  const base = g.headSha(r.dir);
+  r.write({ "a.txt": "two\n".repeat(5000) });
+  assert.equal(g.netDiff(r.dir, base).truncated, false);
+  process.env.STAFFCHECK_GIT_MAXBUFFER = "1024";
+  try { assert.equal(g.netDiff(r.dir, base).truncated, true); } finally { delete process.env.STAFFCHECK_GIT_MAXBUFFER; }
+});

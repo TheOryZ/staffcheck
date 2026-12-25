@@ -32,3 +32,8 @@ test("isEnvPath", () => {
   assert.equal(isEnvPath("cfg/.env"), true);
   assert.equal(isEnvPath("src/env.ts"), false);
 });
+
+test("comparisons and arrows are not redacted (review #9)", () => {
+  for (const s of ["token === expected", "if (password == null)", "token !== other", "secret => run(secret)"]) assert.equal(redact(s), s);
+  for (const s of ["token=abc123", 'password: "x y"', "API_KEY=sk_live"]) assert.ok(redact(s).includes("[REDACTED]"), s);
+});

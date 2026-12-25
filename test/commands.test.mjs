@@ -115,3 +115,24 @@ test("install refuses unparseable claude settings with exit 1", () => {
   assert.equal(res.code, 1);
   assert.equal(readFileSync(join(dir, "settings.json"), "utf8"), "{ nope");
 });
+
+test("mark-done stores the full sha (review #10)", () => {
+  makeTempHome();
+  const r = makeTempRepo({ "a.js": "const a = 1;\n" });
+  runCli(["mark-done"], { cwd: r.dir });
+  const sha = r.git("rev-parse", "HEAD");
+  const st = JSON.parse(readFileSync(join(projectDir(r.dir), "state.json"), "utf8"));
+  assert.equal(st.branches.main.last_checkin_sha, sha);
+});
+
+test("export html defaults into the project dir, not cwd (review #12)", () => {
+  makeTempHome();
+  const r = makeTempRepo();
+  runCli(["init"], { cwd: r.dir });
+  const f = join(mkdtempSync(join(tmpdir(), "sc-in-")), "c.json");
+  writeFileSync(f, JSON.stringify(SAMPLE));
+  const res = runCli(["export", "--format", "html", "--input", f], { cwd: r.dir });
+  assert.equal(res.code, 0);
+  assert.ok(existsSync(join(projectDir(r.dir), "reports", "staffcheck-brief.html")));
+  assert.ok(!existsSync(join(r.dir, "staffcheck-brief.html")));
+});

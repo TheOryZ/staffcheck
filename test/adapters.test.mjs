@@ -155,3 +155,40 @@ test("generic-git never writes into a user-managed hooks dir (review #5)", () =>
   assert.ok(!existsSync(join(r.dir, ".husky")));
   assert.deepEqual(gitAdapter.uninstall({ cwd: r.dir }), { changed: false });
 });
+
+test("claude settings merge is non-destructive (review #13)", () => {
+  makeTempHome();
+  mkdirSync(join(claudeSettingsPath(), ".."), { recursive: true });
+  // non-array hooks[Event] is refused, not replaced
+  const weird = JSON.stringify({ hooks: { PostToolUse: "mine" } });
+  writeFileSync(claudeSettingsPath(), weird);
+  assert.throws(() => claude.install({ lang: "en" }), (e) => e.name === "SettingsUnparseable");
+  assert.equal(readFileSync(claudeSettingsPath(), "utf8"), weird);
+  // a user-edited matcher on our group is preserved
+  writeFileSync(claudeSettingsPath(), "");
+  claude.install({ lang: "en" });
+  const s = readSettings();
+  const g = s.hooks.PostToolUse.find((x) => x.hooks.some((h) => h.command.includes("--adapter claude-code")));
+  g.matcher = "Write";
+  writeFileSync(claudeSettingsPath(), JSON.stringify(s));
+  claude.install({ lang: "en" });
+  const g2 = readSettings().hooks.PostToolUse.find((x) => x.hooks.some((h) => h.command.includes("--adapter claude-code")));
+  assert.equal(g2.matcher, "Write");
+  // an empty (0-byte) settings file is treated as {}
+  writeFileSync(claudeSettingsPath(), "");
+  assert.doesNotThrow(() => claude.install({ lang: "en" }));
+  assert.ok(ours(readSettings()) > 0);
+});
+
+test("transcript counting is exact across chunk boundaries and huge lines (review #16)", () => {
+  const r = makeTempRepo();
+  const tp = join(r.dir, "big.jsonl");
+  const lines = [];
+  for (let i = 0; i < 3000; i++) {
+    lines.push(JSON.stringify({ type: "user", message: { content: "turn " + i + " ".repeat(100) } }));
+    lines.push(JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "Write", input: { file_path: "f" + (i % 7) + ".js" } }] } }));
+    if (i === 1500) lines.push(JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "x".repeat(300000) }] } }));
+  }
+  writeFileSync(tp, lines.join("\n"));
+  assert.deepEqual(norm(r, "session-end", { transcript_path: tp }).data, { turns: 3000, files_touched: 7 });
+});
