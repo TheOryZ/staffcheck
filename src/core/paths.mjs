@@ -1,19 +1,23 @@
 import { homedir } from "node:os";
-import { join, basename } from "node:path";
-import { realpathSync } from "node:fs";
+import { join, basename, dirname } from "node:path";
+import { realpathSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
 
 export function staffcheckHome() {
   return process.env.STAFFCHECK_HOME || join(homedir(), ".staffcheck");
 }
 
+// Walk up looking for a .git entry (a directory, or a file for worktrees and
+// submodules). No process spawn: keeps `log` well under the 50 ms budget.
 export function repoRoot(cwd) {
   try {
-    const out = execFileSync("git", ["rev-parse", "--show-toplevel"], {
-      cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], windowsHide: true,
-    }).trim();
-    return out ? realpathSync(out) : null;
+    let dir = realpathSync(cwd);
+    for (;;) {
+      if (existsSync(join(dir, ".git"))) return dir;
+      const parent = dirname(dir);
+      if (parent === dir) return null;
+      dir = parent;
+    }
   } catch {
     return null;
   }
