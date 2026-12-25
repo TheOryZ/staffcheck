@@ -35,8 +35,15 @@ function normalizeEvent(event, _payload, cwd = process.cwd()) {
   };
 }
 
+// A custom core.hooksPath (husky, lefthook, ...) points inside the work tree or a managed dir:
+// writing there would pollute the repo, so we leave it alone.
+function hooksPathSet(cwd) {
+  return Boolean((git(cwd, ["config", "--get", "core.hooksPath"]) ?? "").trim());
+}
+
 function install({ cwd = process.cwd() } = {}) {
   if (!isRepo(cwd)) return { changed: false, files: [] };
+  if (hooksPathSet(cwd)) return { changed: false, files: [], skipped: "hooksPath" };
   const file = hookFile(cwd);
   mkdirSync(dirname(file), { recursive: true });
   let text = existsSync(file) ? readFileSync(file, "utf8") : "#!/bin/sh\n";
@@ -50,7 +57,7 @@ function install({ cwd = process.cwd() } = {}) {
 }
 
 function uninstall({ cwd = process.cwd() } = {}) {
-  const file = isRepo(cwd) ? hookFile(cwd) : null;
+  const file = isRepo(cwd) && !hooksPathSet(cwd) ? hookFile(cwd) : null;
   if (!file || !existsSync(file)) return { changed: false };
   const text = readFileSync(file, "utf8");
   if (!BLOCK_RE.test(text)) return { changed: false };

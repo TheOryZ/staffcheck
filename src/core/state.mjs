@@ -39,8 +39,10 @@ export function writeConfig(patch) {
   atomicWriteJson(configFile(), { ...DEFAULT_CONFIG, ...raw, ...patch });
 }
 
+// Same normalisation as projectDir(): Windows paths are case-insensitive.
 function repoKey(cwd) {
-  return repoRoot(cwd);
+  const root = repoRoot(cwd);
+  return root && process.platform === "win32" ? root.toLowerCase() : root;
 }
 
 export function isTracking(cwd) {

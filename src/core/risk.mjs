@@ -1,3 +1,5 @@
+import { isEnvPath } from "./sanitize.mjs";
+
 const CATEGORIES = [
   { name: "security", base: 50, words: ["auth", "token", "jwt", "hmac", "cors", "secret", "permission", "sql", "FixedTimeEquals", "sanitize", "password", "csrf", "crypto"] },
   { name: "data", base: 40, words: ["migration", "schema", "index", "transaction", "cache", "redis", "lock"] },
@@ -29,6 +31,7 @@ export function scoreHunk(path, patch) {
 }
 
 export function isExcluded(path, patch, binary, counts) {
+  if (isEnvPath(path)) return "env_file";
   if (LOCKFILES.test(path)) return "lockfile";
   if (/(^|\/)__snapshots__\//.test(path) || /\.snap$/.test(path) || /\.generated\./.test(path)) return "generated";
   if (/\.min\.(js|css)$/.test(path) || /\.map$/.test(path)) return "minified";

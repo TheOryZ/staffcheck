@@ -74,12 +74,12 @@ As in the brief §3, minus `adapters/cursor.mjs` and `adapters/antigravity.mjs` 
 {
   "schema_version": 1,
   "meta": { "repo":"", "branch":"", "scope":"watermark|pr|weekly|since", "from_sha":"", "to_sha":"HEAD", "generated_at":"", "lang":"en|tr",
-            "truncated":false, "bytes":0, "stats":{"files":0,"insertions":0,"deletions":0} },
+            "truncated":false, "bytes":0, "anchor_unresolved":false, "stats":{"files":0,"insertions":0,"deletions":0} },
   "hitl_events": [ { "id":"h1", "ts":"", "age_hours":0, "needs_priming":false, "type":"hitl_decision|plan_approved",
                      "question":"", "options":[], "chosen":"", "related_files":[] } ],
   "silent_candidates": [ { "id":"s1", "file":"", "lines":"12-30", "category":"security|data|resilience|dependency|business",
                            "score":0, "signals":["timeout","catch"], "hunk":"redacted+trimmed diff", "risk_note":"" } ],
-  "excluded_summary": [ { "reason":"lockfile|generated|minified|binary|whitespace_only", "count":0, "paths":["..."] } ]
+  "excluded_summary": [ { "reason":"lockfile|generated|minified|binary|whitespace_only|env_file", "count":0, "paths":["..."] } ]
 }
 ```
 Rules: `silent_candidates` sorted by `score` desc (category priority security > data > resilience > dependency > business, then signal count); when over budget drop lowest-score hunks first, set `meta.truncated=true`; `stats` and `excluded_summary` are never trimmed. `needs_priming = age_hours > 24`.

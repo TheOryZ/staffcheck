@@ -76,12 +76,12 @@ Brief §3'teki gibi; faz 1'de `adapters/cursor.mjs`, `adapters/antigravity.mjs` 
 {
   "schema_version": 1,
   "meta": { "repo":"", "branch":"", "scope":"watermark|pr|weekly|since", "from_sha":"", "to_sha":"HEAD", "generated_at":"", "lang":"en|tr",
-            "truncated":false, "bytes":0, "stats":{"files":0,"insertions":0,"deletions":0} },
+            "truncated":false, "bytes":0, "anchor_unresolved":false, "stats":{"files":0,"insertions":0,"deletions":0} },
   "hitl_events": [ { "id":"h1", "ts":"", "age_hours":0, "needs_priming":false, "type":"hitl_decision|plan_approved",
                      "question":"", "options":[], "chosen":"", "related_files":[] } ],
   "silent_candidates": [ { "id":"s1", "file":"", "lines":"12-30", "category":"security|data|resilience|dependency|business",
                            "score":0, "signals":["timeout","catch"], "hunk":"temizlenmiş+kırpılmış diff", "risk_note":"" } ],
-  "excluded_summary": [ { "reason":"lockfile|generated|minified|binary|whitespace_only", "count":0, "paths":["..."] } ]
+  "excluded_summary": [ { "reason":"lockfile|generated|minified|binary|whitespace_only|env_file", "count":0, "paths":["..."] } ]
 }
 ```
 Kurallar: `silent_candidates` `score`'a göre azalan sıralanır (kategori önceliği güvenlik > veri > dayanıklılık > bağımlılık > iş mantığı, sonra sinyal sayısı). Bütçe aşılırsa en düşük skorlu hunk'lar önce atılır ve `meta.truncated=true` yapılır; `stats` ve `excluded_summary` asla kırpılmaz. `needs_priming = age_hours > 24`.

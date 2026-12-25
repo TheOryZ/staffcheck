@@ -31,3 +31,9 @@ test("exclusions", () => {
   assert.equal(isExcluded("src/a.js", "diff --git a/src/a.js b/src/a.js\n", false, { insertions: 0, deletions: 0 }), "whitespace_only");
   assert.equal(isExcluded("src/a.js", p("x"), false, { insertions: 1, deletions: 0 }), null);
 });
+
+test("env files are excluded as env_file (review #6b)", () => {
+  assert.equal(isExcluded(".env", "", false), "env_file");
+  assert.equal(isExcluded("cfg/.env.development", "", false), "env_file");
+  assert.equal(isExcluded("src/env.ts", p("x"), false, { insertions: 1, deletions: 0 }), null);
+});

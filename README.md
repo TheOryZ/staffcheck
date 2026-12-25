@@ -33,8 +33,9 @@ git clone https://github.com/TheOryZ/staffcheck.git
 cd staffcheck
 npm link                      # or call: node bin/staffcheck.mjs <command>
 
-staffcheck install            # Claude Code hooks + skill, and a git post-commit hook in the current repo
 cd your-project
+staffcheck install            # Claude Code hooks + skill, plus a git post-commit hook in THIS repo
+                              # (skipped if the repo sets core.hooksPath, e.g. husky)
 staffcheck init               # tracking is opt-in per repository
 ```
 

@@ -50,3 +50,14 @@ test("corrupt config.json falls back to defaults", () => {
   writeFileSync(join(home, "config.json"), "nope");
   assert.equal(s.readConfig().mode, "opt-in");
 });
+
+test("tracking ignores drive-letter case on Windows (review #3)", { skip: process.platform !== "win32" }, () => {
+  makeTempHome();
+  const r = makeTempRepo();
+  s.enableRepo(r.dir);
+  const c = r.dir[0];
+  const flipped = (c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase()) + r.dir.slice(1);
+  assert.equal(s.isTracking(flipped), true);
+  s.disableRepo(flipped);
+  assert.equal(s.isTracking(r.dir), false);
+});

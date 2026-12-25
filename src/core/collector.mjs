@@ -12,6 +12,7 @@ const MAX_HUNK_LINES = 40;
 const MAX_HUNK_CHARS = 1500;
 const MAX_EXCLUDED_PATHS = 10;
 const MAX_HITL = 30;
+const MAX_HITL_BYTES = 8 * 1024;
 const DAY = 86400e3;
 
 function splitHunks(patch) {
@@ -27,8 +28,8 @@ function splitHunks(patch) {
 }
 
 function trimHunk(body) {
-  const lines = body.split("\n").slice(0, MAX_HUNK_LINES).join("\n");
-  const r = redact(lines);
+  // Redact the whole hunk first: multi-line secrets (PEM keys) must not be cut before their END marker.
+  const r = redact(body).split("\n").slice(0, MAX_HUNK_LINES).join("\n");
   return r.length > MAX_HUNK_CHARS ? r.slice(0, MAX_HUNK_CHARS) + "…" : r;
 }
 
@@ -46,12 +47,13 @@ function resolveScope(cwd, opts, branch, now) {
     else if (/^\d{4}-\d{2}-\d{2}/.test(s)) ms = Date.parse(s);
     if (ms !== null && !Number.isNaN(ms)) return { scope, from: g.shaAtOrBefore(cwd, iso(ms)), sinceIso: iso(ms), branchOnly: false };
     const sha = g.resolveSha(cwd, s);
-    return { scope, from: sha, sinceIso: iso(now - 7 * DAY), branchOnly: false };
+    return { scope, from: sha, unresolved: !sha, sinceIso: iso(now - 7 * DAY), branchOnly: false };
   }
   if (scope === "pr") {
     const main = g.mainBranch(cwd);
     const base = main ? g.mergeBase(cwd, main, "HEAD") : null;
-    return { scope, from: base, sinceIso: iso(now - 7 * DAY), branchOnly: true };
+    // No main/master (or no common ancestor): do not fall back to "the whole work tree".
+    return { scope, from: base, unresolved: !base, sinceIso: iso(now - 7 * DAY), branchOnly: true };
   }
   // watermark (default)
   if (wm.last_checkin_sha && g.resolveSha(cwd, wm.last_checkin_sha)) {
@@ -89,7 +91,14 @@ export function collect(cwd, opts = {}) {
       };
     });
 
-  const { files } = g.netDiff(cwd, sc.from);
+  // Keep the hitl list inside its share of the byte budget (oldest dropped first).
+  let truncated = false;
+  while (hitl_events.length && Buffer.byteLength(JSON.stringify(hitl_events)) > MAX_HITL_BYTES) {
+    hitl_events.shift();
+    truncated = true;
+  }
+
+  const { files } = sc.unresolved ? { files: [] } : g.netDiff(cwd, sc.from);
   const stats = { files: files.length, insertions: 0, deletions: 0 };
   const excluded = new Map();
   const candidates = [];
@@ -116,7 +125,7 @@ export function collect(cwd, opts = {}) {
     meta: {
       repo: basename(repoRoot(cwd) ?? cwd), branch, scope: sc.scope,
       from_sha: sc.from ?? "", to_sha: "HEAD", generated_at: new Date(now).toISOString(),
-      lang, truncated: false, bytes: 0, stats,
+      lang, truncated, bytes: 0, stats, anchor_unresolved: Boolean(sc.unresolved),
     },
     hitl_events,
     silent_candidates: [],

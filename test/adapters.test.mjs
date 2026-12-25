@@ -144,3 +144,14 @@ test("generic-git normalizes a commit event", () => {
   assert.equal(e.adapter, "generic-git");
   assert.equal(e.data.message_first_line, "feat: add thing");
 });
+
+test("generic-git never writes into a user-managed hooks dir (review #5)", () => {
+  makeTempHome();
+  const r = makeTempRepo();
+  r.git("config", "core.hooksPath", ".husky");
+  const res = gitAdapter.install({ cwd: r.dir });
+  assert.equal(res.changed, false);
+  assert.equal(res.skipped, "hooksPath");
+  assert.ok(!existsSync(join(r.dir, ".husky")));
+  assert.deepEqual(gitAdapter.uninstall({ cwd: r.dir }), { changed: false });
+});

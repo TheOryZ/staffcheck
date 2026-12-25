@@ -111,3 +111,45 @@ test("huge diff stays within budget, stats and exclusions intact", () => {
   const scores = out.silent_candidates.map((c) => c.score);
   assert.deepEqual(scores, [...scores].sort((a, b) => b - a));
 });
+
+test("unresolvable anchors are reported, not read as the whole tree (review #4)", () => {
+  makeTempHome();
+  const r = makeTempRepo({ "a.js": "1\n" });
+  r.git("branch", "-m", "trunk");
+  r.commit("x", { "b.js": "jwt.verify(t)\n" });
+  const pr = collect(r.dir, { scope: "pr" });
+  assert.equal(pr.meta.anchor_unresolved, true);
+  assert.deepEqual(pr.silent_candidates, []);
+  const typo = collect(r.dir, { scope: "since", since: "no-such-ref" });
+  assert.equal(typo.meta.anchor_unresolved, true);
+  assert.equal(typo.meta.stats.files, 0);
+  assert.equal(collect(r.dir, {}).meta.anchor_unresolved, false);
+});
+test("PEM keys longer than the hunk cap are fully redacted (review #6a)", () => {
+  makeTempHome();
+  const r = makeTempRepo({ "a.js": "1\n" });
+  markDone(r.dir, "main", headSha(r.dir));
+  const body = Array.from({ length: 60 }, (_, i) => "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC" + i).join("\n");
+  r.write({ "key.txt": `-----BEGIN PRIVATE KEY-----\n${body}\n-----END PRIVATE KEY-----\n` });
+  assert.ok(!JSON.stringify(collect(r.dir, {})).includes("MIIEvQIBADANBgkq"));
+});
+test("env files never reach the output, only the audit trail (review #6b)", () => {
+  makeTempHome();
+  const r = makeTempRepo({ "a.js": "1\n" });
+  markDone(r.dir, "main", headSha(r.dir));
+  r.write({ ".env.development": "DATABASE_URL=postgres://u:pass@h/db\n" });
+  const out = collect(r.dir, {});
+  assert.ok(!JSON.stringify(out).includes("postgres://"));
+  assert.deepEqual(out.excluded_summary.map((e) => e.reason), ["env_file"]);
+});
+test("hitl events count toward the byte budget (review #7)", () => {
+  makeTempHome();
+  const r = makeTempRepo();
+  for (let i = 0; i < 30; i++) {
+    ev(r.dir, { ts: hours(1 + i / 100), data: { question: "q".repeat(300), options: Array.from({ length: 10 }, () => "o".repeat(300)), chosen: "c".repeat(300) } });
+  }
+  const out = collect(r.dir, { scope: "weekly" });
+  assert.ok(Buffer.byteLength(JSON.stringify(out)) <= MAX_BYTES);
+  assert.ok(out.hitl_events.length > 0);
+  assert.equal(out.meta.truncated, true);
+});

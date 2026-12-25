@@ -20,7 +20,8 @@ export default async function install(args, io) {
   for (const name of names) {
     try {
       const res = getAdapter(name).install({ lang, cwd: process.cwd() });
-      if (name === "generic-git" && res.files.length === 0) io.out(t("install.skipped_git", { agent: name }, lang) + "\n");
+      if (res.skipped === "hooksPath") io.out(t("install.skipped_hookspath", { agent: name }, lang) + "\n");
+      else if (name === "generic-git" && res.files.length === 0) io.out(t("install.skipped_git", { agent: name }, lang) + "\n");
       else io.out(t(res.changed ? "install.installed" : "install.uptodate", { agent: name }, lang) + "\n");
     } catch (e) {
       if (e?.name === "SettingsUnparseable") {

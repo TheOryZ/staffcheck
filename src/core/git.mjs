@@ -6,7 +6,8 @@ import { repoRoot } from "./paths.mjs";
 
 export function git(cwd, args) {
   try {
-    return execFileSync("git", ["-c", "core.quotepath=false", ...args], {
+    // Neutralise user diff config (mnemonic/no prefixes, external diff tools) so parsing is stable.
+    return execFileSync("git", ["-c", "core.quotepath=false", "-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false", ...args], {
       cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, windowsHide: true,
       stdio: ["ignore", "pipe", "ignore"],
     });
@@ -67,8 +68,9 @@ function splitPatches(full) {
     let path = null;
     const plus = text.match(/^\+\+\+ b\/(.+)$/m);
     const minus = text.match(/^--- a\/(.+)$/m);
-    if (plus) path = plus[1];
-    else if (minus) path = minus[1];
+    // git appends a TAB to ---/+++ lines when the path contains a space.
+    if (plus) path = plus[1].replace(/\t+$/, "");
+    else if (minus) path = minus[1].replace(/\t+$/, "");
     else {
       const h = text.split("\n")[0].match(/^a\/(.+) b\/(.+)$/);
       if (h) path = h[2];
@@ -107,7 +109,7 @@ export function netDiff(cwd, fromSha) {
   const hasCommits = headSha(cwd) !== null;
   const files = [];
   if (hasCommits && fromSha) {
-    const base = ["diff", "-w", "--no-color", "--no-renames", fromSha];
+    const base = ["diff", "-w", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", fromSha];
     const numstat = git(cwd, [...base, "--numstat"]) ?? "";
     const patches = splitPatches(git(cwd, base) ?? "");
     for (const l of numstat.split("\n").filter(Boolean)) {

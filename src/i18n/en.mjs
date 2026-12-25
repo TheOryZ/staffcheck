@@ -82,4 +82,7 @@ export default {
   "export.missing_input": "Missing --input <check-in-result.json>.",
   "export.read_error": "Cannot read {path} as JSON.",
   "export.bad_format": "Unknown format {format}. Use md, html, pdf or adr.",
+  "install.skipped_hookspath": "Skipped {agent}: this repository sets core.hooksPath (husky or similar), so no hook was written.",
+  "report.reason.env_file": "Environment file (not read)",
+  "collect.anchor_unresolved": "Could not resolve the starting point for this scope (no main/master branch or unknown ref). Nothing was analysed; pass --since <sha|date|7d>.",
 };

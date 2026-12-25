@@ -83,3 +83,22 @@ test("fastHead reads branch and sha without spawning git", () => {
   assert.equal(d.sha, g.headSha(r.dir));
   assert.deepEqual(g.fastHead(mkdtempSync(join(tmpdir(), "sc-nogit-"))), { branch: "HEAD", sha: null });
 });
+
+test("tracked file with a space in its path keeps its patch (review #1)", () => {
+  const r = makeTempRepo({ "My Notes/auth.js": "a\n" });
+  const base = g.headSha(r.dir);
+  r.write({ "My Notes/auth.js": "a\nif (token) {}\n" });
+  const f = g.netDiff(r.dir, base).files.find((x) => x.path === "My Notes/auth.js");
+  assert.ok(f.patch.includes("@@"), "patch present");
+  assert.equal(f.insertions, 1);
+});
+test("user diff config cannot blank the patches (review #2)", () => {
+  for (const [k, v] of [["diff.mnemonicPrefix", "true"], ["diff.noprefix", "true"]]) {
+    const r = makeTempRepo({ "a.js": "a\n" });
+    r.git("config", k, v);
+    const base = g.headSha(r.dir);
+    r.write({ "a.js": "a\nb\n" });
+    const f = g.netDiff(r.dir, base).files.find((x) => x.path === "a.js");
+    assert.ok(f.patch.includes("@@"), k);
+  }
+});
