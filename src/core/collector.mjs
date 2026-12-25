@@ -98,7 +98,7 @@ export function collect(cwd, opts = {}) {
     truncated = true;
   }
 
-  const { files } = sc.unresolved ? { files: [] } : g.netDiff(cwd, sc.from);
+  const { files, truncated: diffTruncated } = sc.unresolved ? { files: [], truncated: false } : g.netDiff(cwd, sc.from);
   const stats = { files: files.length, insertions: 0, deletions: 0 };
   const excluded = new Map();
   const candidates = [];
@@ -125,7 +125,7 @@ export function collect(cwd, opts = {}) {
     meta: {
       repo: basename(repoRoot(cwd) ?? cwd), branch, scope: sc.scope,
       from_sha: sc.from ?? "", to_sha: "HEAD", generated_at: new Date(now).toISOString(),
-      lang, truncated, bytes: 0, stats, anchor_unresolved: Boolean(sc.unresolved),
+      lang, truncated, bytes: 0, stats, anchor_unresolved: Boolean(sc.unresolved), diff_truncated: Boolean(diffTruncated),
     },
     hitl_events,
     silent_candidates: [],
