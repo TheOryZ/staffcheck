@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join, dirname, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, rmSync, renameSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, rmSync, renameSync, openSync, readSync, closeSync } from "node:fs";
 import { fastHead } from "../core/git.mjs";
 import { repoRoot } from "../core/paths.mjs";
 import { clean, isEnvPath } from "../core/sanitize.mjs";
@@ -78,21 +78,43 @@ function firstAnswer(resp) {
   return typeof resp?.answer === "string" ? resp.answer : "";
 }
 
+// Visit a file line by line in 256 KB chunks so a huge transcript never sits in memory whole.
+function forEachLine(path, fn) {
+  const fd = openSync(path, "r");
+  try {
+    const buf = Buffer.alloc(256 * 1024);
+    let carry = Buffer.alloc(0);
+    let n;
+    while ((n = readSync(fd, buf, 0, buf.length, null)) > 0) {
+      let chunk = Buffer.concat([carry, buf.subarray(0, n)]);
+      let nl;
+      while ((nl = chunk.indexOf(10)) !== -1) {
+        fn(chunk.subarray(0, nl).toString("utf8"));
+        chunk = chunk.subarray(nl + 1);
+      }
+      carry = Buffer.from(chunk);
+    }
+    if (carry.length) fn(carry.toString("utf8"));
+  } finally {
+    closeSync(fd);
+  }
+}
+
 function transcriptCounts(path) {
   const out = { turns: 0, files_touched: 0 };
   if (typeof path !== "string" || !existsSync(path)) return out;
   try {
     const files = new Set();
-    for (const line of readFileSync(path, "utf8").split("\n")) {
-      if (!line.trim()) continue;
+    forEachLine(path, (line) => {
+      if (!line.trim()) return;
       let e;
-      try { e = JSON.parse(line); } catch { continue; }
+      try { e = JSON.parse(line); } catch { return; }
       const c = e?.message?.content;
       if (e?.type === "user" && (typeof c === "string" || (Array.isArray(c) && c.some((x) => x?.type === "text")))) out.turns++;
       if (e?.type === "assistant" && Array.isArray(c)) {
         for (const x of c) if (x?.type === "tool_use" && typeof x.input?.file_path === "string") files.add(x.input.file_path);
       }
-    }
+    });
     out.files_touched = files.size;
   } catch {}
   return out;

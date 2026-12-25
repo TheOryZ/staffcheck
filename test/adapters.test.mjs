@@ -179,3 +179,16 @@ test("claude settings merge is non-destructive (review #13)", () => {
   assert.doesNotThrow(() => claude.install({ lang: "en" }));
   assert.ok(ours(readSettings()) > 0);
 });
+
+test("transcript counting is exact across chunk boundaries and huge lines (review #16)", () => {
+  const r = makeTempRepo();
+  const tp = join(r.dir, "big.jsonl");
+  const lines = [];
+  for (let i = 0; i < 3000; i++) {
+    lines.push(JSON.stringify({ type: "user", message: { content: "turn " + i + " ".repeat(100) } }));
+    lines.push(JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "Write", input: { file_path: "f" + (i % 7) + ".js" } }] } }));
+    if (i === 1500) lines.push(JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "x".repeat(300000) }] } }));
+  }
+  writeFileSync(tp, lines.join("\n"));
+  assert.deepEqual(norm(r, "session-end", { transcript_path: tp }).data, { turns: 3000, files_touched: 7 });
+});
