@@ -36,7 +36,9 @@ function readSettings() {
   const p = claudeSettingsPath();
   if (!existsSync(p)) return { exists: false, data: {} };
   try {
-    const data = JSON.parse(readFileSync(p, "utf8").replace(/^﻿/, ""));
+    const raw = readFileSync(p, "utf8").replace(/^﻿/, "");
+    if (!raw.trim()) return { exists: true, data: {} };
+    const data = JSON.parse(raw);
     if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("not an object");
     return { exists: true, data };
   } catch {
@@ -140,14 +142,15 @@ function install({ lang = "en" } = {}) {
   let changed = false;
   data.hooks = data.hooks && typeof data.hooks === "object" ? data.hooks : {};
   for (const [eventName, matcher, arg] of HOOKS) {
-    const arr = Array.isArray(data.hooks[eventName]) ? data.hooks[eventName] : [];
+    if (data.hooks[eventName] !== undefined && !Array.isArray(data.hooks[eventName])) throw new SettingsUnparseable(claudeSettingsPath());
+    const arr = data.hooks[eventName] ?? [];
     const command = commandFor(arg);
     const group = arr.find((g) => Array.isArray(g?.hooks) && g.hooks.some(isOurs));
     if (group) {
       const h = group.hooks.find(isOurs);
-      if (h.command !== command || group.matcher !== matcher || h.type !== "command") {
+      // Only our own entry is touched; the group matcher may have been tuned by the user.
+      if (h.command !== command || h.type !== "command") {
         h.command = command; h.type = "command";
-        if (matcher) group.matcher = matcher; else delete group.matcher;
         changed = true;
       }
     } else {
