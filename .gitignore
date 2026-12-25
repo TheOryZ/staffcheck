@@ -1,3 +1,6 @@
 node_modules
 *.pdf
 .superpowers/
+
+# Local design docs and plans (kept off the public repo)
+docs/superpowers/

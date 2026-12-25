@@ -86,7 +86,7 @@ Set `STAFFCHECK_HOME` to move the data directory. Config lives in `~/.staffcheck
 
 ## Data contracts
 
-The JSON shapes (`NormalizedEvent`, `collect` output, check-in result) are specified in [`docs/superpowers/specs/2026-12-25-staffcheck-design.md`](docs/superpowers/specs/2026-12-25-staffcheck-design.md) §8. Türkçe: [`…design.tr.md`](docs/superpowers/specs/2026-12-25-staffcheck-design.tr.md).
+The JSON shapes (`NormalizedEvent`, `collect` output, check-in result) are defined in the source: `src/core/telemetry.mjs`, `src/core/collector.mjs` and `src/core/reporter.mjs` (`validateCheckin`). `collect` output carries `schema_version: 1`.
 
 ## Privacy
 
