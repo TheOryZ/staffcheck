@@ -37,3 +37,11 @@ test("env files are excluded as env_file (review #6b)", () => {
   assert.equal(isExcluded("cfg/.env.development", "", false), "env_file");
   assert.equal(isExcluded("src/env.ts", p("x"), false, { insertions: 1, deletions: 0 }), null);
 });
+
+test("keywords respect a right boundary (review #11)", () => {
+  assert.equal(scoreHunk("a.js", p("const author = book.author;")).category, "business");
+  assert.equal(scoreHunk("a.js", p("const x = locale.format(d);")).category, "business");
+  assert.equal(scoreHunk("a.js", p("await authz.check(user)")).category, "security");
+  assert.equal(scoreHunk("a.js", p("lock.acquire()")).category, "data");
+  assert.equal(scoreHunk("a.js", p("if (!authenticated) deny()")).category, "security");
+});
