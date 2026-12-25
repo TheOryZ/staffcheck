@@ -43,7 +43,7 @@ function resolveScope(cwd, opts, branch, now) {
   if (scope === "since") {
     const s = String(opts.since ?? "7d");
     let ms = null;
-    if (/^\d+d$/.test(s)) ms = now - Number(s.slice(0, -1)) * DAY;
+    if (/^\d{1,4}d$/.test(s)) ms = now - Number(s.slice(0, -1)) * DAY;
     else if (/^\d{4}-\d{2}-\d{2}/.test(s)) ms = Date.parse(s);
     if (ms !== null && !Number.isNaN(ms)) return { scope, from: g.shaAtOrBefore(cwd, iso(ms)), sinceIso: iso(ms), branchOnly: false };
     const sha = g.resolveSha(cwd, s);
