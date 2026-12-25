@@ -1,0 +1,34 @@
+import { getAdapter, resolveAgents, PLANNED_AGENTS } from "../adapters/index.mjs";
+import { writeConfig } from "../core/state.mjs";
+import { t } from "../i18n/index.mjs";
+import { langOf } from "./util.mjs";
+
+export default async function install(args, io) {
+  const agent = typeof args.flags.agent === "string" ? args.flags.agent : "all";
+  const lang = langOf(args);
+  if (PLANNED_AGENTS.includes(agent)) {
+    io.out(t("cli.coming_later", { agent }, lang) + "\n");
+    return 0;
+  }
+  const names = resolveAgents(agent);
+  if (names.length === 0) {
+    io.err(t("cli.unknown_command", { cmd: agent }, lang) + "\n");
+    return 1;
+  }
+  if (typeof args.flags.lang === "string") writeConfig({ lang });
+  let code = 0;
+  for (const name of names) {
+    try {
+      const res = getAdapter(name).install({ lang, cwd: process.cwd() });
+      if (name === "generic-git" && res.files.length === 0) io.out(t("install.skipped_git", { agent: name }, lang) + "\n");
+      else io.out(t(res.changed ? "install.installed" : "install.uptodate", { agent: name }, lang) + "\n");
+    } catch (e) {
+      if (e?.name === "SettingsUnparseable") {
+        io.err(t("install.settings_error", { path: e.message.replace(/^Cannot parse (.*?);.*$/, "$1") }, lang) + "\n");
+        code = 1;
+      } else throw e;
+    }
+  }
+  if (code === 0) io.out(t("install.next", {}, lang) + "\n");
+  return code;
+}

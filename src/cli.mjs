@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { t } from "./i18n/index.mjs";
 
 export const COMMAND_NAMES = ["install", "uninstall", "init", "disable", "log", "collect", "mark-done", "export"];
 
@@ -31,11 +32,12 @@ export async function run(argv, io = {}) {
     return 0;
   }
   if (args.cmd === undefined || args.flags.help || args.cmd === "help") {
-    out(`staffcheck ${version()}\nUsage: staffcheck <${COMMAND_NAMES.join("|")}> [options]\n`);
+    const lang = typeof args.flags.lang === "string" ? args.flags.lang : "en";
+    out(`${t("cli.version", { v: version() }, lang)}\n${t("cli.usage", {}, lang)}\n  ${COMMAND_NAMES.join(" | ")}\n`);
     return 0;
   }
   if (!COMMAND_NAMES.includes(args.cmd)) {
-    err(`staffcheck: unknown command "${args.cmd}"\n`);
+    err(`staffcheck: ${t("cli.unknown_command", { cmd: args.cmd }, typeof args.flags.lang === "string" ? args.flags.lang : "en")}\n`);
     return 1;
   }
   const mod = await import(`./commands/${args.cmd}.mjs`);
