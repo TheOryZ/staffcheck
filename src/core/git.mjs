@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { repoRoot } from "./paths.mjs";
 
 
 export function git(cwd, args) {
@@ -137,4 +138,40 @@ export function netDiff(cwd, fromSha) {
     files.push(...addedFiles(cwd, ["--cached", "--others"]));
   }
   return { files };
+}
+
+// Read branch and short HEAD sha straight from .git (no process spawn, ~1 ms).
+// Falls back to git itself if the layout is unusual.
+export function fastHead(cwd) {
+  const root = repoRoot(cwd);
+  if (!root) return { branch: "HEAD", sha: null };
+  try {
+    let gitDir = join(root, ".git");
+    if (statSync(gitDir).isFile()) {
+      const m = readFileSync(gitDir, "utf8").match(/^gitdir:\s*(.+)$/m);
+      if (!m) throw new Error("bad .git file");
+      gitDir = resolve(root, m[1].trim());
+    }
+    let commonDir = gitDir;
+    try { commonDir = resolve(gitDir, readFileSync(join(gitDir, "commondir"), "utf8").trim()); } catch {}
+    const head = readFileSync(join(gitDir, "HEAD"), "utf8").trim();
+    const ref = head.match(/^ref:\s*(.+)$/);
+    if (!ref) return { branch: "HEAD", sha: head.slice(0, 7) };
+    const name = ref[1].trim();
+    const branch = name.replace(/^refs\/heads\//, "");
+    let sha = null;
+    for (const dir of [gitDir, commonDir]) {
+      try { sha = readFileSync(join(dir, name), "utf8").trim(); break; } catch {}
+    }
+    if (!sha) {
+      try {
+        const packed = readFileSync(join(commonDir, "packed-refs"), "utf8").split("\n");
+        const hit = packed.find((l) => l.endsWith(" " + name));
+        if (hit) sha = hit.split(" ")[0];
+      } catch {}
+    }
+    return { branch, sha: sha ? sha.slice(0, 7) : null };
+  } catch {
+    return { branch: currentBranch(cwd), sha: headSha(cwd) };
+  }
 }

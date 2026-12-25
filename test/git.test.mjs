@@ -69,3 +69,17 @@ test("detached HEAD reports HEAD", () => {
   r.git("checkout", "-q", "--detach");
   assert.equal(g.currentBranch(r.dir), "HEAD");
 });
+
+test("fastHead reads branch and sha without spawning git", () => {
+  const r = makeTempRepo({ "a.txt": "1\n" });
+  const full = g.fastHead(r.dir);
+  assert.equal(full.branch, "main");
+  assert.equal(full.sha, g.headSha(r.dir));
+  r.git("pack-refs", "--all");
+  assert.equal(g.fastHead(r.dir).sha, g.headSha(r.dir));
+  r.git("checkout", "-q", "--detach");
+  const d = g.fastHead(r.dir);
+  assert.equal(d.branch, "HEAD");
+  assert.equal(d.sha, g.headSha(r.dir));
+  assert.deepEqual(g.fastHead(mkdtempSync(join(tmpdir(), "sc-nogit-"))), { branch: "HEAD", sha: null });
+});
