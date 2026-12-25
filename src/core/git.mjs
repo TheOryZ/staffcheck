@@ -2,7 +2,6 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbb2dd7";
 
 export function git(cwd, args) {
   try {
@@ -82,8 +81,8 @@ function splitPatches(full) {
   return map;
 }
 
-function untrackedFiles(cwd) {
-  const out = git(cwd, ["ls-files", "--others", "--exclude-standard"]);
+function addedFiles(cwd, lsArgs) {
+  const out = git(cwd, ["ls-files", ...lsArgs, "--exclude-standard"]);
   const files = [];
   for (const path of out ? out.split("\n").filter(Boolean) : []) {
     let buf;
@@ -106,9 +105,8 @@ export function netDiff(cwd, fromSha) {
   if (!isRepo(cwd)) return { files: [] };
   const hasCommits = headSha(cwd) !== null;
   const files = [];
-  if (hasCommits) {
-    const from = fromSha ?? EMPTY_TREE;
-    const base = ["diff", "-w", "--no-color", "--no-renames", from];
+  if (hasCommits && fromSha) {
+    const base = ["diff", "-w", "--no-color", "--no-renames", fromSha];
     const numstat = git(cwd, [...base, "--numstat"]) ?? "";
     const patches = splitPatches(git(cwd, base) ?? "");
     for (const l of numstat.split("\n").filter(Boolean)) {
@@ -125,8 +123,18 @@ export function netDiff(cwd, fromSha) {
         patch: p?.patch ?? "",
       });
     }
+    // git -w drops whitespace-only files entirely; list them so they can be audited.
+    const seen = new Set(files.map((f) => f.path));
+    const plain = git(cwd, ["diff", "--no-color", "--no-renames", "--numstat", fromSha]) ?? "";
+    for (const l of plain.split("\n").filter(Boolean)) {
+      const m = l.match(/^(\S+)\t(\S+)\t(.+)$/);
+      if (m && m[1] !== "-" && !seen.has(m[3])) files.push({ path: m[3], status: "M", insertions: 0, deletions: 0, binary: false, patch: "" });
+    }
+    for (const u of addedFiles(cwd, ["--others"])) if (!files.some((f) => f.path === u.path)) files.push(u);
+  } else {
+    // No anchor (or no commits): everything in the work tree counts as added.
+    // The empty-tree hash is not resolvable by every git version, so avoid it.
+    files.push(...addedFiles(cwd, ["--cached", "--others"]));
   }
-  const seen = new Set(files.map((f) => f.path));
-  for (const u of untrackedFiles(cwd)) if (!seen.has(u.path)) files.push(u);
   return { files };
 }
