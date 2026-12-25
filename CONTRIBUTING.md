@@ -1,5 +1,7 @@
 # Contributing to staffcheck
 
+**English** · [Türkçe](CONTRIBUTING.tr.md)
+
 Thanks for helping! Ground rules (they keep the tool trustworthy):
 
 - **Node 20+ built-ins only.** No runtime dependencies, no shell scripts, no `bash`/`jq`.
