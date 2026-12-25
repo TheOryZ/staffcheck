@@ -45,3 +45,24 @@ writeFileSync(a.slice("--print-to-pdf=".length), "%PDF-fake");`);
   assert.equal(r.pdf, true);
   assert.equal(readFileSync(out, "utf8"), "%PDF-fake");
 });
+
+test("a failing browser never counts a stale PDF as success (review #12)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sc-stale-"));
+  const fake = join(dir, "bad-browser.mjs");
+  writeFileSync(fake, "process.exit(1);");
+  const out = join(dir, "brief.pdf");
+  writeFileSync(out, "%PDF-stale");
+  const r = exportPdf(SAMPLE, "en", out, { PATH: "", STAFFCHECK_BROWSER: fake });
+  assert.equal(r.pdf, false);
+  assert.ok(existsSync(r.html));
+});
+test("successful PDF export removes the intermediate html (review #12)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sc-clean-"));
+  const fake = join(dir, "fake-browser.mjs");
+  writeFileSync(fake, `import {writeFileSync} from "node:fs";
+const a = process.argv.find((x) => x.startsWith("--print-to-pdf="));
+writeFileSync(a.slice("--print-to-pdf=".length), "%PDF-fake");`);
+  const out = join(dir, "brief.pdf");
+  assert.equal(exportPdf(SAMPLE, "en", out, { PATH: "", STAFFCHECK_BROWSER: fake }).pdf, true);
+  assert.ok(!existsSync(join(dir, "brief.html")));
+});

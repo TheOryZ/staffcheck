@@ -100,6 +100,8 @@ export function findBrowser(env = process.env) {
 
 export function exportPdf(result, lang, outPath, env = process.env) {
   const htmlPath = outPath.replace(/\.pdf$/i, "") + ".html";
+  // A leftover PDF from an earlier run must never be mistaken for this run's output.
+  try { rmSync(outPath, { force: true }); } catch {}
   writeFileSync(htmlPath, renderHtml(result, lang));
   const browser = findBrowser(env);
   if (!browser) return { pdf: false, html: htmlPath, hint: t("report.no_browser", { html: htmlPath }, lang) };
@@ -110,6 +112,9 @@ export function exportPdf(result, lang, outPath, env = process.env) {
     spawnSync(script ? process.execPath : browser, script ? [browser, ...args] : args, { timeout: 60000, windowsHide: true, stdio: "ignore" });
   } catch {}
   try { rmSync(profile, { recursive: true, force: true }); } catch {}
-  if (existsSync(outPath)) return { pdf: true, html: htmlPath, pdfPath: outPath };
+  if (existsSync(outPath)) {
+    try { rmSync(htmlPath, { force: true }); } catch {}
+    return { pdf: true, pdfPath: outPath };
+  }
   return { pdf: false, html: htmlPath, hint: t("report.pdf_failed", { html: htmlPath }, lang) };
 }
