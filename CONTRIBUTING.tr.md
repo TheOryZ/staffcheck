@@ -24,7 +24,7 @@ export default {
 };
 ```
 
-1. Yerel olayları kanonik türlere eşleyin: `session_start`, `hitl_decision`, `plan_approved`, `file_touch`, `compact_snapshot`, `session_end`, `commit`. Her birinin `data` alanı için spec §8.1'e bakın.
+1. Yerel olayları kanonik türlere eşleyin: `session_start`, `hitl_decision`, `plan_approved`, `file_touch`, `compact_snapshot`, `session_end`, `commit`. Her birinin `data` alanı için mevcut adaptörlere (`src/adapters/claude-code.mjs`) ve `src/core/telemetry.mjs` dosyasına bakın.
 2. Dosya içeriğini asla kaydetmeyin; dosya dokunuşlarında yalnızca yolu tutun (`.env*` dosyalarını `isEnvPath` ile düşürün).
 3. Dal ve sha'yı `src/core/git.mjs` içindeki `fastHead(cwd)` ile okuyun (süreç başlatmadan).
 4. `install`, ajanın ayarlarına birleştirmeli, geri kalan her şeyi korumalı, ilk değişiklikten önce yedek almalı, ayrıştırılamayan dosyaların üzerine yazmayı reddetmeli ve tekrarlanabilir olmalıdır. `buildStaffPrompt(lang, { format: "skill" | "rule" })` size yerelleştirilmiş Staff Engineer talimatlarını verir.

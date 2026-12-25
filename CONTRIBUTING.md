@@ -24,7 +24,7 @@ export default {
 };
 ```
 
-1. Map native events onto the canonical types: `session_start`, `hitl_decision`, `plan_approved`, `file_touch`, `compact_snapshot`, `session_end`, `commit`. See spec §8.1 for the `data` of each.
+1. Map native events onto the canonical types: `session_start`, `hitl_decision`, `plan_approved`, `file_touch`, `compact_snapshot`, `session_end`, `commit`. See the existing adapters (`src/adapters/claude-code.mjs`) and `src/core/telemetry.mjs` for the `data` of each.
 2. Never record file contents; for file touches keep only the path (drop `.env*` via `isEnvPath`).
 3. Read branch and sha with `fastHead(cwd)` from `src/core/git.mjs` (no process spawn).
 4. `install` must merge into the agent's settings, preserve everything else, back up before the first change, refuse to overwrite unparseable files, and be idempotent. `buildStaffPrompt(lang, { format: "skill" | "rule" })` gives you the localized Staff Engineer instructions.

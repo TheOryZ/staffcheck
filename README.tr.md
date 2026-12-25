@@ -86,7 +86,7 @@ Veri dizinini taşımak için `STAFFCHECK_HOME` ayarlayın. Yapılandırma `~/.s
 
 ## Veri sözleşmeleri
 
-JSON şekilleri (`NormalizedEvent`, `collect` çıktısı, check-in sonucu) [`docs/superpowers/specs/2026-12-25-staffcheck-design.md`](docs/superpowers/specs/2026-12-25-staffcheck-design.md) §8'de tanımlıdır. Türkçesi: [`…design.tr.md`](docs/superpowers/specs/2026-12-25-staffcheck-design.tr.md).
+JSON şekilleri (`NormalizedEvent`, `collect` çıktısı, check-in sonucu) kaynak kodda tanımlıdır: `src/core/telemetry.mjs`, `src/core/collector.mjs` ve `src/core/reporter.mjs` (`validateCheckin`). `collect` çıktısı `schema_version: 1` taşır.
 
 ## Gizlilik
 
