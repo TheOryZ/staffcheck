@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import * as g from "./git.mjs";
 import { repoRoot } from "./paths.mjs";
 import { readWatermark, readConfig } from "./state.mjs";
-import { readEvents } from "./telemetry.mjs";
+import { readEvents, readSessionEvents } from "./telemetry.mjs";
 import { scoreHunk, isExcluded } from "./risk.mjs";
 import { redact } from "./sanitize.mjs";
 import { t } from "../i18n/index.mjs";
@@ -70,7 +70,17 @@ export function collect(cwd, opts = {}) {
   const branch = g.currentBranch(cwd);
   const sc = resolveScope(cwd, opts, branch, now);
 
-  const events = readEvents(cwd, { sinceIso: sc.sinceIso, branch: sc.branchOnly ? branch : undefined });
+  const repoEvents = readEvents(cwd, { sinceIso: sc.sinceIso, branch: sc.branchOnly ? branch : undefined });
+  // Questions and plans are stored per session; pull in those of sessions that worked on this repo.
+  const seen = new Set(repoEvents.map((e) => `${e.ts}|${e.type}|${e.session_id}`));
+  const sessionEvents = [];
+  for (const sid of new Set(repoEvents.map((e) => e.session_id).filter(Boolean))) {
+    for (const e of readSessionEvents(sid, { sinceIso: sc.sinceIso })) {
+      if ((e.type !== "hitl_decision" && e.type !== "plan_approved") || seen.has(`${e.ts}|${e.type}|${e.session_id}`)) continue;
+      sessionEvents.push(e);
+    }
+  }
+  const events = [...repoEvents, ...sessionEvents].sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
   const touches = events.filter((e) => e.type === "file_touch");
   const hitl_events = events
     .filter((e) => e.type === "hitl_decision" || e.type === "plan_approved")

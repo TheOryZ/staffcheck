@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { join, basename, dirname } from "node:path";
-import { realpathSync, existsSync } from "node:fs";
+import { realpathSync, existsSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 
 export function staffcheckHome() {
@@ -20,6 +20,29 @@ export function repoRoot(cwd) {
     }
   } catch {
     return null;
+  }
+}
+
+// Repo containing a file path, even if the file or its directories do not exist yet.
+export function repoRootOfPath(file) {
+  let dir = dirname(file);
+  for (;;) {
+    if (existsSync(dir)) return repoRoot(dir);
+    const parent = dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+// Git repositories directly below `dir` (one level, no dot-dirs or node_modules).
+export function childRepos(dir) {
+  try {
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && !d.name.startsWith(".") && d.name !== "node_modules" && existsSync(join(dir, d.name, ".git")))
+      .map((d) => join(dir, d.name))
+      .sort();
+  } catch {
+    return [];
   }
 }
 

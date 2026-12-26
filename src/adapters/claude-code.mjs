@@ -3,7 +3,7 @@ import { join, dirname, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, rmSync, renameSync, openSync, readSync, closeSync } from "node:fs";
 import { fastHead } from "../core/git.mjs";
-import { repoRoot } from "../core/paths.mjs";
+import { repoRoot, repoRootOfPath } from "../core/paths.mjs";
 import { clean, isEnvPath } from "../core/sanitize.mjs";
 import { buildStaffPrompt } from "../prompts/staff-engineer.mjs";
 
@@ -224,8 +224,20 @@ function uninstall() {
   return { changed };
 }
 
+// Edits belong to the repo that contains the edited file, which may differ from the
+// session cwd (e.g. a session opened in a parent folder holding several repos).
+function resolveRepoDir(event, payload = {}, cwd = process.cwd()) {
+  if (event !== "tool-use") return cwd;
+  const tool = payload.tool_name;
+  if (tool !== "Write" && tool !== "Edit" && tool !== "MultiEdit") return cwd;
+  const file = payload.tool_input?.file_path;
+  if (typeof file !== "string" || !file) return cwd;
+  return repoRootOfPath(isAbsolute(file) ? file : join(cwd, file)) ?? cwd;
+}
+
 export default {
   name: NAME,
+  resolveRepoDir,
   detect: () => existsSync(claudeDir()),
   normalizeEvent,
   install,

@@ -1,4 +1,6 @@
+import { basename } from "node:path";
 import { getAdapter, resolveAgents, PLANNED_AGENTS } from "../adapters/index.mjs";
+import { childRepos } from "../core/paths.mjs";
 import { writeConfig } from "../core/state.mjs";
 import { t } from "../i18n/index.mjs";
 import { langOf } from "./util.mjs";
@@ -17,12 +19,18 @@ export default async function install(args, io) {
   }
   if (typeof args.flags.lang === "string") writeConfig({ lang });
   let code = 0;
+  const here = process.cwd();
   for (const name of names) {
+    // Repo-scoped adapters (git hook) run once per repo with --recursive; the rest run once.
+    const dirs = args.flags.recursive && name === "generic-git" ? childRepos(here) : [here];
     try {
-      const res = getAdapter(name).install({ lang, cwd: process.cwd() });
-      if (res.skipped === "hooksPath") io.out(t("install.skipped_hookspath", { agent: name }, lang) + "\n");
-      else if (name === "generic-git" && res.files.length === 0) io.out(t("install.skipped_git", { agent: name }, lang) + "\n");
-      else io.out(t(res.changed ? "install.installed" : "install.uptodate", { agent: name }, lang) + "\n");
+      for (const dir of dirs) {
+        const label = dir === here ? name : `${name} (${basename(dir)})`;
+        const res = getAdapter(name).install({ lang, cwd: dir });
+        if (res.skipped === "hooksPath") io.out(t("install.skipped_hookspath", { agent: label }, lang) + "\n");
+        else if (name === "generic-git" && res.files.length === 0) io.out(t("install.skipped_git", { agent: label }, lang) + "\n");
+        else io.out(t(res.changed ? "install.installed" : "install.uptodate", { agent: label }, lang) + "\n");
+      }
     } catch (e) {
       if (e?.name === "SettingsUnparseable") {
         io.err(t("install.settings_error", { path: e.message.replace(/^Cannot parse (.*?);.*$/, "$1") }, lang) + "\n");

@@ -11,7 +11,7 @@ export default {
   "prompt.description": "Son check-in’den bu yana yapılan kod değişiklikleri ve ajan kararları üzerinde sakin, 3 dakikalık bir Staff Engineer check-in’i yapın.",
   "prompt.title": "Staff Engineer check-in",
   "prompt.persona": "Sakin, pragmatik ve yargılamayan bir Staff Engineer’sin; sahiplenme ve üretim riski odaklı bir meslektaş incelemesi yapıyorsun. Sınav dili kullanma (\"yanlış cevap\", puan, skor yok).",
-  "prompt.collect": "1. `staffcheck collect` çalıştır (PR öncesi `--pr`, haftalık inceleme için `--weekly`, ya da `--since <tarih|7d|sha>`). `meta`, `hitl_events`, `silent_candidates` ve `excluded_summary` içeren JSON verir. Konu bulmak için başka araç çağırma.",
+  "prompt.collect": "1. `staffcheck collect` çalıştır (PR öncesi `--pr`, haftalık inceleme için `--weekly`, ya da `--since <tarih|7d|sha>`). Çalıştığın deponun içinde çalıştır; birden çok depo barındıran bir üst klasördeysen `--repo <yol>` ver. `meta`, `hitl_events`, `silent_candidates` ve `excluded_summary` içeren JSON verir. Konu bulmak için başka araç çağırma.",
   "prompt.cap": "2. 3 dakikayı aşma: en fazla 4 etkileşimli tur, her turda tek konu. Gösterecek bir şeyi olmayan havuzu atla.",
   "prompt.priming": "3. Bir kararda `needs_priming: true` ise (24 saatten eski) önce bağlamını tek cümleyle hatırlat, sonra sor.",
   "prompt.pool1": "4. Havuz 1, karar doğrulama (1-2 tur): bir `hitl_events` öğesi için A, B ve C’si gerçekçi mühendislik ödünleşimleri olan çoktan seçmeli bir soru sor; her zaman `D) Farklı bir sebep / hatırlamıyorum` da olsun. Kullanıcı D’yi seçerse gerçek gerekçeyi ve üretimdeki sonucunu 2 cümleyle sakince açıkla.",
@@ -86,5 +86,6 @@ export default {
   "export.bad_format": "Bilinmeyen biçim {format}. md, html, pdf veya adr kullanın.",
   "install.skipped_hookspath": "{agent} atlandı: bu depo core.hooksPath ayarlıyor (husky vb.), bu yüzden hook yazılmadı.",
   "report.reason.env_file": "Ortam dosyası (okunmadı)",
+  "collect.not_a_repo": "Bu klasör bir git deposu değil. Altındaki takipli depolar: {repos}. collect komutunu bunlardan birinin içinde çalıştırın ya da --repo <yol> verin.",
   "collect.anchor_unresolved": "Bu kapsam için başlangıç noktası çözülemedi (main/master dalı yok veya bilinmeyen ref). Hiçbir şey analiz edilmedi; --since <sha|tarih|7d> verin.",
 };
