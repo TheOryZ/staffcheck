@@ -30,7 +30,7 @@ export default {
 4. `install` must merge into the agent's settings, preserve everything else, back up before the first change, refuse to overwrite unparseable files, and be idempotent. `buildStaffPrompt(lang, { format: "skill" | "rule" })` gives you the localized Staff Engineer instructions.
 5. Register it in `src/adapters/index.mjs` and add tests next to `test/adapters.test.mjs` (normalization, safe merge, idempotence, clean uninstall).
 
-Existing adapters to copy from: `claude-code`, `cursor` (user-level hooks, repo resolved from the payload via the optional `cwdOf`, `sessionId` and `resolveRepoDir` hooks). `antigravity` shows the same hooks on a tool-event agent (it owns one named definition inside `hooks.json`).
+Existing adapters to copy from: `claude-code`, `cursor` (user-level hooks, repo resolved from the payload via the optional `cwdOf`, `sessionId` and `resolveRepoDir` hooks). `antigravity` is a good model for agents with tool events (it owns one named definition inside `hooks.json`).
 
 ## Adding a language
 
