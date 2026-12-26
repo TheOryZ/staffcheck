@@ -25,8 +25,8 @@ Yapay zekâ ajanları kodu hızlı teslim eder, ama neyin neden karara bağland�
 | Git üzerinden herhangi bir ajan (`collect --pr`, `--weekly`, isteğe bağlı post-commit kancası) | ✅ 0.1 |
 | Cursor | 🔜 sırada |
 | Antigravity CLI | 🔜 sırada |
-| Windows 10/11 üzerinde doğrulandı | ✅ |
-| macOS / Linux (kod platformdan bağımsız; CI matrisi bekliyor) | 🔜 sırada |
+| Windows 10/11 | ✅ elle ve CI'da test edildi |
+| macOS, Linux | ✅ CI'da test edildi (macOS, Ubuntu; Node 20 ve 22); henüz elle denenmedi |
 
 ## Hızlı başlangıç
 
