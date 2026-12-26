@@ -30,7 +30,7 @@ export default {
 4. `install` must merge into the agent's settings, preserve everything else, back up before the first change, refuse to overwrite unparseable files, and be idempotent. `buildStaffPrompt(lang, { format: "skill" | "rule" })` gives you the localized Staff Engineer instructions.
 5. Register it in `src/adapters/index.mjs` and add tests next to `test/adapters.test.mjs` (normalization, safe merge, idempotence, clean uninstall).
 
-Planned adapters: Cursor, Antigravity CLI.
+Existing adapters to copy from: `claude-code`, `cursor` (user-level hooks, repo resolved from the payload via the optional `cwdOf`, `sessionId` and `resolveRepoDir` hooks). Planned: Antigravity CLI.
 
 ## Adding a language
 

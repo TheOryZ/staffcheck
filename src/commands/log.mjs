@@ -19,9 +19,9 @@ export default async function log(args, io) {
       const parsed = JSON.parse(readStdinText(io.stdin).replace(/^\uFEFF/, "") || "{}");
       if (parsed && typeof parsed === "object") payload = parsed;
     } catch {}
-    const cwd = typeof payload.cwd === "string" && payload.cwd ? payload.cwd : process.cwd();
+    const cwd = adapter.cwdOf?.(payload) ?? (typeof payload.cwd === "string" && payload.cwd ? payload.cwd : process.cwd());
     const dir = adapter.resolveRepoDir?.(event, payload, cwd) ?? cwd;
-    const sid = typeof payload.session_id === "string" ? payload.session_id : "";
+    const sid = adapter.sessionId ? adapter.sessionId(payload) : typeof payload.session_id === "string" ? payload.session_id : "";
     const tracked = isTracking(dir);
     const linked = sid ? readSessionRepos(sid) : [];
     const cwdTracked = dir === cwd ? tracked : isTracking(cwd);

@@ -30,7 +30,7 @@ export default {
 4. `install`, ajanın ayarlarına birleştirmeli, geri kalan her şeyi korumalı, ilk değişiklikten önce yedek almalı, ayrıştırılamayan dosyaların üzerine yazmayı reddetmeli ve tekrarlanabilir olmalıdır. `buildStaffPrompt(lang, { format: "skill" | "rule" })` size yerelleştirilmiş Staff Engineer talimatlarını verir.
 5. Adaptörü `src/adapters/index.mjs` içine kaydedin ve testleri `test/adapters.test.mjs` yanına ekleyin (normalleştirme, güvenli birleştirme, tekrarlanabilirlik, temiz kaldırma).
 
-Planlanan adaptörler: Cursor, Antigravity CLI.
+Örnek alınabilecek adaptörler: `claude-code`, `cursor` (kullanıcı seviyesinde kancalar; repo, isteğe bağlı `cwdOf`, `sessionId` ve `resolveRepoDir` kancalarıyla payload'dan bulunur). Planlanan: Antigravity CLI.
 
 ## Dil eklemek
 

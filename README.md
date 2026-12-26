@@ -23,7 +23,7 @@ AI agents ship code fast, but you slowly lose the mental model of what was decid
 |---|---|
 | Claude Code (hooks + skill) | ✅ 0.1 |
 | Any agent via git (`collect --pr`, `--weekly`, optional post-commit hook) | ✅ 0.1 |
-| Cursor | 🔜 next |
+| Cursor (hooks + skill) | 🧪 experimental: written from docs, not yet run in a real Cursor. No question events, so the check-in rests on code changes only. Install with `staffcheck install --agent cursor`; a plain `install` adds it only if `~/.cursor` exists. Cursor can also import Claude Code hooks, so installing both may log an edit twice |
 | Antigravity CLI | 🔜 next |
 | Windows 10/11 | ✅ tested manually and in CI |
 | macOS, Linux | ✅ tested in CI (macOS, Ubuntu; Node 20 and 22); not yet used by hand |
