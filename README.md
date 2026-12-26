@@ -70,6 +70,7 @@ PDF export uses an installed Chrome, Chromium or Edge in headless mode. If none 
 | `install [--agent claude-code\|git\|all] [--recursive] [--lang en\|tr]` | Idempotent; merges into `~/.claude/settings.json` without touching your other hooks |
 | `uninstall [--agent …] [--purge-data]` | Removes hooks and skill; keeps `~/.staffcheck/` unless `--purge-data` |
 | `init [--root [dir]] [--recursive]` / `disable [--root [dir]]` | Turn tracking on/off for the current repo, or for every repo below a folder (`--root`) |
+| `help [command]` | Lists every command with a one-line description; `help <command>` (or `<command> --help`) shows that command's options |
 | `status` | Shows the mode, tracked folders, opted-out repos and whether the current folder is tracked |
 | `log --adapter <name> --event <e>` | Used by hooks. Reads the native payload from stdin; always exits 0 |
 | `collect [--pr\|--branch\|--weekly\|--since X] [--repo path] [--lang]` | Prints the check-in JSON (≤ ~28 KB) |
