@@ -27,23 +27,26 @@ export default async function log(args, io) {
     const cwdTracked = dir === cwd ? tracked : isTracking(cwd);
     if (!tracked && !cwdTracked && linked.length === 0) return 0;
 
-    const ev = adapter.normalizeEvent(event, payload, dir);
-    if (!ev) return 0;
+    // An adapter may return several events for one hook call (e.g. a multi-question prompt).
+    const evs = [adapter.normalizeEvent(event, payload, dir)].flat().filter(Boolean);
+    const seen = [...linked];
+    for (const ev of evs) {
+      if (SESSION_LEVEL.has(ev.type)) {
+        if (sid) appendSessionEvent(sid, ev);
+        if (cwdTracked) appendEvent(cwd, ev);
+        continue;
+      }
+      if (!tracked) continue;
 
-    if (SESSION_LEVEL.has(ev.type)) {
-      if (sid) appendSessionEvent(sid, ev);
-      if (cwdTracked) appendEvent(cwd, ev);
-      return 0;
+      const key = projectDir(dir);
+      if (sid && key && !seen.includes(key)) {
+        // First sight of a repo other than the cwd repo: its own session_start never fired.
+        if (ev.type !== "session_start" && key !== projectDir(cwd)) appendEvent(dir, { ...ev, type: "session_start", data: { base_sha: ev.head_sha ?? "" } });
+        addSessionRepo(sid, key);
+        seen.push(key);
+      }
+      appendEvent(dir, ev);
     }
-    if (!tracked) return 0;
-
-    const key = projectDir(dir);
-    if (sid && key && !linked.includes(key)) {
-      // First sight of a repo other than the cwd repo: its own session_start never fired.
-      if (ev.type !== "session_start" && key !== projectDir(cwd)) appendEvent(dir, { ...ev, type: "session_start", data: { base_sha: ev.head_sha ?? "" } });
-      addSessionRepo(sid, key);
-    }
-    appendEvent(dir, ev);
   } catch {}
   return 0;
 }
