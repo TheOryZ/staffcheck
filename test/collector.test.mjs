@@ -173,3 +173,13 @@ test("fallback anchor uses a rolling 24h window, not UTC midnight (review #14)",
   appendEvent(r.dir, { ts: "2026-12-24T22:00:00Z", adapter: "claude-code", type: "session_start", branch: currentBranch(r.dir), data: { base_sha: base } });
   assert.equal(collect(r.dir, { now }).meta.from_sha, base);
 });
+
+test("markdown never becomes a silent candidate but is audited", () => {
+  makeTempHome();
+  const r = makeTempRepo({ "a.js": "const a = 1;\n" });
+  const base = headSha(r.dir);
+  r.commit("adr", { "docs/adr/0001.md": "# jwt token secret crypto\n" });
+  const out = collect(r.dir, { scope: "since", since: base });
+  assert.deepEqual(out.silent_candidates, []);
+  assert.deepEqual(out.excluded_summary.map((e) => e.reason), ["documentation"]);
+});
