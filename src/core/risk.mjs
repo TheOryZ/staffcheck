@@ -36,6 +36,7 @@ export function scoreHunk(path, patch) {
 export function isExcluded(path, patch, binary, counts) {
   if (isEnvPath(path)) return "env_file";
   if (LOCKFILES.test(path)) return "lockfile";
+  if (/\.(md|mdx|rst|adoc)$/i.test(path)) return "documentation";
   if (/(^|\/)__snapshots__\//.test(path) || /\.snap$/.test(path) || /\.generated\./.test(path)) return "generated";
   if (/\.min\.(js|css)$/.test(path) || /\.map$/.test(path)) return "minified";
   if (binary) return "binary";

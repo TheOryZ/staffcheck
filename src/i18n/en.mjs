@@ -54,6 +54,7 @@ export default {
   "report.reason.minified": "Minified",
   "report.reason.binary": "Binary",
   "report.reason.whitespace_only": "Whitespace only",
+  "report.reason.documentation": "Documentation",
   "report.files_count": "{n} files",
   "report.no_browser": "No Chrome, Chromium or Edge was found. HTML saved to {html}; open it in any browser and print or save as PDF.",
   "report.pdf_failed": "The browser did not produce a PDF. HTML saved to {html}; open it in a browser and print or save as PDF.",

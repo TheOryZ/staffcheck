@@ -54,6 +54,7 @@ export default {
   "report.reason.minified": "Küçültülmüş",
   "report.reason.binary": "İkili dosya",
   "report.reason.whitespace_only": "Yalnızca boşluk",
+  "report.reason.documentation": "Dokümantasyon",
   "report.files_count": "{n} dosya",
   "report.no_browser": "Chrome, Chromium veya Edge bulunamadı. HTML şuraya kaydedildi: {html}; herhangi bir tarayıcıda açıp yazdırarak veya PDF olarak kaydedin.",
   "report.pdf_failed": "Tarayıcı PDF üretemedi. HTML şuraya kaydedildi: {html}; bir tarayıcıda açıp yazdırarak veya PDF olarak kaydedin.",

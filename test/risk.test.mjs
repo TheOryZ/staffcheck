@@ -45,3 +45,9 @@ test("keywords respect a right boundary (review #11)", () => {
   assert.equal(scoreHunk("a.js", p("lock.acquire()")).category, "data");
   assert.equal(scoreHunk("a.js", p("if (!authenticated) deny()")).category, "security");
 });
+
+test("documentation files are excluded from triage", () => {
+  for (const p of ["README.md", "docs/adr/0001-jwt.md", "guide.mdx", "docs/index.rst", "notes.adoc"]) assert.equal(isExcluded(p, "+jwt token", false, null), "documentation", p);
+  assert.equal(isExcluded("requirements.txt", "+x", false, null), null);
+  assert.equal(isExcluded("src/auth.js", "+x", false, null), null);
+});
