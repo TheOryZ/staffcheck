@@ -67,6 +67,7 @@ export default {
   "adr.follow_ups": "Follow-ups",
   "export.invalid": "Invalid check-in result, check: {fields}",
   "export.written": "Wrote {path}",
+  "export.out_hint": "Tip: to keep it in the repo, pass --out, e.g. --out docs/briefs/brief.pdf",
   "install.installed": "Installed {agent}.",
   "install.uptodate": "{agent} is already up to date.",
   "install.skipped_git": "Skipped {agent}: not inside a git repository.",
