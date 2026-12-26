@@ -23,7 +23,7 @@ Yapay zekâ ajanları kodu hızlı teslim eder, ama neyin neden karara bağland�
 |---|---|
 | Claude Code (kancalar + skill) | ✅ 0.1 |
 | Git üzerinden herhangi bir ajan (`collect --pr`, `--weekly`, isteğe bağlı post-commit kancası) | ✅ 0.1 |
-| Cursor | 🔜 sırada |
+| Cursor (kancalar + skill) | 🧪 deneysel: dokümandan yazıldı, gerçek Cursor'da henüz çalıştırılmadı. Soru olayı yok, bu yüzden check-in yalnızca kod değişikliklerine dayanır. `staffcheck install --agent cursor` ile kurulur; düz `install` onu yalnızca `~/.cursor` varsa ekler. Cursor, Claude Code kancalarını da içe aktarabildiği için ikisini birden kurmak bir düzenlemeyi iki kez kaydedebilir |
 | Antigravity CLI | 🔜 sırada |
 | Windows 10/11 | ✅ elle ve CI'da test edildi |
 | macOS, Linux | ✅ CI'da test edildi (macOS, Ubuntu; Node 20 ve 22); henüz elle denenmedi |

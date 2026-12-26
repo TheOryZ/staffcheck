@@ -10,11 +10,13 @@ import gitAdapter from "../src/adapters/generic-git.mjs";
 const norm = (repo, event, payload) => claude.normalizeEvent(event, { session_id: "s1", ...payload }, repo.dir);
 
 test("registry and agent resolution", () => {
-  assert.deepEqual(listAdapters().sort(), ["claude-code", "generic-git"]);
+  makeTempHome(); // hermetic: no ~/.cursor, so "all" leaves the optional cursor adapter out
+  assert.deepEqual(listAdapters().sort(), ["claude-code", "cursor", "generic-git"]);
   assert.equal(getAdapter("claude-code").name, "claude-code");
   assert.deepEqual(resolveAgents("all").sort(), ["claude-code", "generic-git"]);
   assert.deepEqual(resolveAgents("git"), ["generic-git"]);
-  assert.deepEqual(resolveAgents("cursor"), []);
+  assert.deepEqual(resolveAgents("cursor"), ["cursor"]);
+  assert.deepEqual(resolveAgents("antigravity"), []);
 });
 test("session-start captures base_sha", () => {
   const r = makeTempRepo();

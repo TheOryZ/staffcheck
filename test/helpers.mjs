@@ -11,6 +11,7 @@ export function makeTempHome() {
   const dir = mkdtempSync(join(tmpdir(), "sc-home-"));
   process.env.STAFFCHECK_HOME = dir;
   process.env.STAFFCHECK_CLAUDE_HOME = mkdtempSync(join(tmpdir(), "sc-claude-"));
+  process.env.STAFFCHECK_CURSOR_HOME = mkdtempSync(join(tmpdir(), "sc-cursor-"));
   return dir;
 }
 
