@@ -1,7 +1,11 @@
-import { appendFileSync, readFileSync, readdirSync, mkdirSync } from "node:fs";
+import { appendFileSync, readFileSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { projectDir } from "./paths.mjs";
+import { projectDir, staffcheckHome } from "./paths.mjs";
 import { cleanDeep } from "./sanitize.mjs";
+
+const SESSION_ID = /^[A-Za-z0-9_-]{1,100}$/;
+const sessionsDir = () => join(staffcheckHome(), "sessions");
+const sessionFile = (sid, ext) => (SESSION_ID.test(String(sid)) ? join(sessionsDir(), sid + ext) : null);
 
 const monthOf = (iso) => String(iso).slice(0, 7);
 
@@ -52,4 +56,57 @@ export function readEvents(cwd, { sinceIso, branch } = {}) {
     }
   }
   return out.sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
+}
+
+// Session-level state: which tracked repos a session touched, and the events
+// that cannot be tied to one repo (questions, plans). Lives under ~/.staffcheck/sessions/.
+export function readSessionRepos(sid) {
+  const f = sessionFile(sid, ".json");
+  if (!f) return [];
+  try {
+    const v = JSON.parse(readFileSync(f, "utf8"));
+    return Array.isArray(v.repos) ? v.repos : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addSessionRepo(sid, key) {
+  const f = sessionFile(sid, ".json");
+  if (!f) return;
+  try {
+    const repos = readSessionRepos(sid);
+    if (repos.includes(key)) return;
+    mkdirSync(sessionsDir(), { recursive: true });
+    writeFileSync(f, JSON.stringify({ repos: [...repos, key] }));
+  } catch {}
+}
+
+export function appendSessionEvent(sid, ev) {
+  const f = sessionFile(sid, ".jsonl");
+  if (!f) return false;
+  try {
+    mkdirSync(sessionsDir(), { recursive: true });
+    const rec = { ts: ev.ts ?? new Date().toISOString(), adapter: ev.adapter, type: ev.type, session_id: sid, branch: ev.branch ?? "HEAD", head_sha: ev.head_sha ?? "", data: cleanDeep(ev.data ?? {}) };
+    appendFileSync(f, JSON.stringify(rec) + "\n");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readSessionEvents(sid, { sinceIso } = {}) {
+  const f = sessionFile(sid, ".jsonl");
+  if (!f) return [];
+  let text;
+  try { text = readFileSync(f, "utf8"); } catch { return []; }
+  const out = [];
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      const e = JSON.parse(line);
+      if (e && typeof e.ts === "string" && typeof e.type === "string" && (!sinceIso || e.ts >= sinceIso)) out.push(e);
+    } catch {}
+  }
+  return out;
 }

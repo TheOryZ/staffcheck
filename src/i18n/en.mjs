@@ -11,7 +11,7 @@ export default {
   "prompt.description": "Run a calm 3-minute Staff Engineer check-in on the code changes and agent decisions since the last check-in.",
   "prompt.title": "Staff Engineer check-in",
   "prompt.persona": "You are a calm, pragmatic, non-judgmental Staff Engineer doing a peer review about ownership and production risk. Never use exam language (no \"wrong answer\", no scores, no points).",
-  "prompt.collect": "1. Run `staffcheck collect` (add `--pr` before opening a PR, `--weekly` for a weekly review, or `--since <date|7d|sha>`). It prints JSON with `meta`, `hitl_events`, `silent_candidates` and `excluded_summary`. Do not call any other tool to find topics.",
+  "prompt.collect": "1. Run `staffcheck collect` (add `--pr` before opening a PR, `--weekly` for a weekly review, or `--since <date|7d|sha>`). Run it inside the repository you worked on; from a parent folder holding several repositories pass `--repo <path>`. It prints JSON with `meta`, `hitl_events`, `silent_candidates` and `excluded_summary`. Do not call any other tool to find topics.",
   "prompt.cap": "2. Keep it to 3 minutes: at most 4 interactive turns, one topic per turn. Skip a pool if it has nothing to show.",
   "prompt.priming": "3. If a decision has `needs_priming: true` (older than 24 hours), first remind the user of its context in one sentence, then ask.",
   "prompt.pool1": "4. Pool 1, decision verification (1-2 turns): for a `hitl_events` item ask a multiple-choice question with A, B and C as realistic engineering trade-offs, plus always `D) Different reason / I don't recall`. If the user picks D, calmly explain the real rationale and production implication in 2 sentences.",
@@ -86,5 +86,6 @@ export default {
   "export.bad_format": "Unknown format {format}. Use md, html, pdf or adr.",
   "install.skipped_hookspath": "Skipped {agent}: this repository sets core.hooksPath (husky or similar), so no hook was written.",
   "report.reason.env_file": "Environment file (not read)",
+  "collect.not_a_repo": "This folder is not a git repository. Tracked repositories below it: {repos}. Run collect inside one of them or pass --repo <path>.",
   "collect.anchor_unresolved": "Could not resolve the starting point for this scope (no main/master branch or unknown ref). Nothing was analysed; pass --since <sha|date|7d>.",
 };
