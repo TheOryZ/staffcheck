@@ -36,7 +36,10 @@ export default async function exportCmd(args, io) {
     mkdirSync(dir, { recursive: true });
     return join(dir, name);
   };
-  const wrote = (p) => io.out(t("export.written", { path: p }, lang) + "\n");
+  const wrote = (p) => {
+    io.out(t("export.written", { path: p }, lang) + "\n");
+    if (!out && (format === "html" || format === "pdf")) io.out(t("export.out_hint", {}, lang) + "\n");
+  };
 
   switch (format) {
     case "md": {

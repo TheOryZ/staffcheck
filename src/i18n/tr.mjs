@@ -67,6 +67,7 @@ export default {
   "adr.follow_ups": "Takip işleri",
   "export.invalid": "Geçersiz check-in sonucu, şunları kontrol edin: {fields}",
   "export.written": "Yazıldı: {path}",
+  "export.out_hint": "İpucu: repoda saklamak için --out verin, örn. --out docs/briefs/brief.pdf",
   "install.installed": "{agent} kuruldu.",
   "install.uptodate": "{agent} zaten güncel.",
   "install.skipped_git": "{agent} atlandı: git deposu içinde değilsiniz.",

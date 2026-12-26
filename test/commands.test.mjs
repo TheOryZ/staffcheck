@@ -136,3 +136,15 @@ test("export html defaults into the project dir, not cwd (review #12)", () => {
   assert.ok(existsSync(join(projectDir(r.dir), "reports", "staffcheck-brief.html")));
   assert.ok(!existsSync(join(r.dir, "staffcheck-brief.html")));
 });
+
+test("export html/pdf without --out hints how to put it in the repo", () => {
+  makeTempHome();
+  const r = makeTempRepo();
+  runCli(["init"], { cwd: r.dir });
+  const f = join(mkdtempSync(join(tmpdir(), "sc-in-")), "c.json");
+  writeFileSync(f, JSON.stringify(SAMPLE));
+  const def = runCli(["export", "--format", "html", "--input", f], { cwd: r.dir });
+  assert.match(def.stdout, /--out/);
+  const explicit = runCli(["export", "--format", "html", "--input", f, "--out", join(r.dir, "b.html")], { cwd: r.dir });
+  assert.ok(!/--out/.test(explicit.stdout));
+});
