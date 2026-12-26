@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { t } from "./i18n/index.mjs";
 import { commandHelp, generalHelp } from "./help.mjs";
+import { langOf } from "./commands/util.mjs";
 
 export const COMMAND_NAMES = ["install", "uninstall", "init", "disable", "status", "log", "collect", "mark-done", "export"];
 
@@ -34,7 +35,7 @@ export async function run(argv, io = {}) {
     out(version() + "\n");
     return 0;
   }
-  const lang = typeof args.flags.lang === "string" ? args.flags.lang : "en";
+  const lang = langOf(args);
   // `help <command>` and `<command> --help` describe one command; bare help lists them all.
   const target = args.cmd === "help" ? args.rest[0] : args.flags.help && COMMAND_NAMES.includes(args.cmd) ? args.cmd : undefined;
   if (target !== undefined) {
@@ -50,7 +51,7 @@ export async function run(argv, io = {}) {
     return 0;
   }
   if (!COMMAND_NAMES.includes(args.cmd)) {
-    err(`staffcheck: ${t("cli.unknown_command", { cmd: args.cmd }, typeof args.flags.lang === "string" ? args.flags.lang : "en")}\n`);
+    err(`staffcheck: ${t("cli.unknown_command", { cmd: args.cmd }, lang)}\n`);
     return 1;
   }
   const mod = await import(`./commands/${args.cmd}.mjs`);

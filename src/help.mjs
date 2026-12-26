@@ -1,13 +1,14 @@
 import { t } from "./i18n/index.mjs";
 
-// Flags are code, not prose, so the usage lines are not translated; descriptions are (help.cmd.<name>).
+// Flags are code, so usage lines are not translated; a line may carry a translated note (help.note.<key>).
+// Plain strings have no note.
 export const COMMAND_USAGE = {
   install: ["staffcheck install [--agent claude-code|antigravity|cursor|git|all] [--recursive] [--lang en|tr]"],
   uninstall: ["staffcheck uninstall [--agent <name>|all] [--purge-data]"],
-  init: ["staffcheck init                     # this repository", "staffcheck init --root [dir]         # every repository below a folder, any depth", "staffcheck init --recursive         # repositories one level below the current folder"],
-  disable: ["staffcheck disable                  # this repository", "staffcheck disable --root [dir]      # stop tracking a folder"],
+  init: [["staffcheck init", "init.here"], ["staffcheck init --root [dir]", "init.root"], ["staffcheck init --recursive", "init.recursive"]],
+  disable: [["staffcheck disable", "disable.here"], ["staffcheck disable --root [dir]", "disable.root"]],
   status: ["staffcheck status"],
-  log: ["staffcheck log --adapter <name> --event <event>   # run by hooks, reads the payload from stdin"],
+  log: [["staffcheck log --adapter <name> --event <event>", "log.hooks"]],
   collect: ["staffcheck collect [--pr | --branch | --weekly | --since <date|7d|sha>] [--repo <path>] [--lang en|tr]"],
   "mark-done": ["staffcheck mark-done [--sha <sha>]"],
   export: ["staffcheck export --format md|html|pdf|adr --input <file.json> [--out <path>] [--lang en|tr]"],
@@ -29,5 +30,8 @@ export function generalHelp(names, lang, version) {
 }
 
 export function commandHelp(name, lang) {
-  return [t(`help.cmd.${name}`, {}, lang), "", t("help.usage", {}, lang), ...COMMAND_USAGE[name].map((u) => `  ${u}`), ""].join("\n");
+  const rows = COMMAND_USAGE[name].map((u) => (typeof u === "string" ? [u, null] : u));
+  const width = Math.max(...rows.map(([line]) => line.length)) + 2;
+  const lines = rows.map(([line, note]) => "  " + (note ? line.padEnd(width) + "# " + t(`help.note.${note}`, {}, lang) : line));
+  return [t(`help.cmd.${name}`, {}, lang), "", t("help.usage", {}, lang), ...lines, ""].join("\n");
 }
