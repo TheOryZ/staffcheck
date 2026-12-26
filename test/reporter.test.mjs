@@ -26,9 +26,10 @@ test("renderHtml is standalone, A4, print-ready, escaped and localized", () => {
   assert.match(renderHtml(SAMPLE, "tr"), /Mühendislik Sahiplik Özeti/);
 });
 test("no browser: findBrowser null and exportPdf falls back to HTML with a hint", () => {
-  assert.equal(findBrowser({ PATH: "" }), null);
+  const none = { PATH: "", STAFFCHECK_MAC_APPS: mkdtempSync(join(tmpdir(), "sc-noapps-")) };
+  assert.equal(findBrowser(none), null);
   const out = join(mkdtempSync(join(tmpdir(), "sc-out-")), "brief.pdf");
-  const r = exportPdf(SAMPLE, "en", out, { PATH: "" });
+  const r = exportPdf(SAMPLE, "en", out, none);
   assert.equal(r.pdf, false);
   assert.ok(existsSync(r.html));
   assert.match(r.hint, /print|PDF/i);

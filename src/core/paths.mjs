@@ -23,6 +23,22 @@ export function repoRoot(cwd) {
   }
 }
 
+// realpath that tolerates a not-yet-existing tail (new files and directories).
+export function realPathLoose(p) {
+  let head = p;
+  const tail = [];
+  for (;;) {
+    try {
+      return join(realpathSync(head), ...tail.reverse());
+    } catch {
+      const parent = dirname(head);
+      if (parent === head) return p;
+      tail.push(basename(head));
+      head = parent;
+    }
+  }
+}
+
 // Repo containing a file path, even if the file or its directories do not exist yet.
 export function repoRootOfPath(file) {
   let dir = dirname(file);

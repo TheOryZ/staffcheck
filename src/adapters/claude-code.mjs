@@ -3,7 +3,7 @@ import { join, dirname, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, rmSync, renameSync, openSync, readSync, closeSync } from "node:fs";
 import { fastHead } from "../core/git.mjs";
-import { repoRoot, repoRootOfPath } from "../core/paths.mjs";
+import { realPathLoose, repoRoot, repoRootOfPath } from "../core/paths.mjs";
 import { clean, isEnvPath } from "../core/sanitize.mjs";
 import { buildStaffPrompt } from "../prompts/staff-engineer.mjs";
 
@@ -62,7 +62,8 @@ function relPath(file, cwd) {
   const root = repoRoot(cwd) ?? cwd;
   let p = String(file);
   if (isAbsolute(p)) {
-    const r = relative(root, p);
+    // repoRoot() is symlink-resolved (macOS /var -> /private/var), so resolve the file the same way.
+    const r = relative(root, realPathLoose(p));
     if (r && !r.startsWith("..") && !isAbsolute(r)) p = r;
   }
   return p.replace(/\\/g, "/");

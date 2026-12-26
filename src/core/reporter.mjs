@@ -94,7 +94,8 @@ export function findBrowser(env = process.env) {
       c.push(join(base, "Google", "Chrome", "Application", "chrome.exe"), join(base, "Microsoft", "Edge", "Application", "msedge.exe"), join(base, "Chromium", "Application", "chrome.exe"));
     }
   } else if (process.platform === "darwin") {
-    c.push("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "/Applications/Chromium.app/Contents/MacOS/Chromium");
+    const apps = env.STAFFCHECK_MAC_APPS ?? "/Applications";
+    c.push(join(apps, "Google Chrome.app/Contents/MacOS/Google Chrome"), join(apps, "Microsoft Edge.app/Contents/MacOS/Microsoft Edge"), join(apps, "Chromium.app/Contents/MacOS/Chromium"));
   }
   for (const dir of String(env.PATH ?? "").split(delimiter).filter(Boolean)) {
     for (const n of ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "msedge", "chrome"]) c.push(join(dir, n), join(dir, n + ".exe"));
