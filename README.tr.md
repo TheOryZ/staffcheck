@@ -51,7 +51,7 @@ staffcheck collect --since 2026-01-01   # ya da 7d, ya da bir commit sha'sı
 staffcheck collect --repo ../baska-proje    # üst klasörden bir depo seçin
 ```
 
-**Tek klasörden birden çok proje:** ajanınızı bir üst klasörde (örn. `source/repos`) başlatabilirsiniz. Düzenlemeler, düzenlenen dosyayı içeren depoya yazılır; yanıtladığınız sorular oturum bazında saklanır ve o oturumun dokunduğu her depoda görünür. Takip yine isteğe bağlıdır: `staffcheck init --recursive` (ya da tek depoda `init`), üst klasörde ise altındaki tüm depolara git kancasını eklemek için `staffcheck install --recursive` çalıştırın.
+**Tek klasörden birden çok proje:** ajanınızı bir üst klasörde (örn. `source/repos`) başlatabilirsiniz. Düzenlemeler, düzenlenen dosyayı içeren depoya yazılır; yanıtladığınız sorular oturum bazında saklanır ve o oturumun dokunduğu her depoda görünür. Takip yine isteğe bağlıdır. En basit kurulum tek komuttur: `staffcheck init --root ~/source/repos`, o klasörün altındaki her depoyu, istenen derinlikte ve sonradan klonladıklarınız dahil izler (`node_modules` ve nokta ile başlayan klasörler atlanır). Bir depoda `staffcheck disable` yalnızca onu dışarıda bırakır; `staffcheck disable --root <klasör>` klasörü kaldırır. `staffcheck status`, tam olarak neyin neden izlendiğini gösterir. Alternatifler: `init --recursive` (tek seferlik, tek seviye) veya tek depoda `init`; üst klasörde `staffcheck install --recursive` ise altındaki tüm depolara git kancasını ekler.
 
 Ajan bu JSON'u okur ve sizinle konuşarak üzerinden geçer. Sonunda `staffcheck mark-done` çalıştırır ve dışa aktarabilir:
 
@@ -69,7 +69,8 @@ PDF dışa aktarma, kurulu bir Chrome, Chromium veya Edge'i başsız (headless) 
 |---|---|
 | `install [--agent claude-code\|git\|all] [--recursive] [--lang en\|tr]` | Tekrarlanabilir (idempotent); diğer kancalarınıza dokunmadan `~/.claude/settings.json` içine birleştirir |
 | `uninstall [--agent …] [--purge-data]` | Kancaları ve skill'i kaldırır; `--purge-data` yoksa `~/.staffcheck/` kalır |
-| `init [--recursive]` / `disable` | Geçerli repo için takibi açar/kapatır |
+| `init [--root [dizin]] [--recursive]` / `disable [--root [dizin]]` | Geçerli repo için ya da bir klasörün altındaki tüm repolar için (`--root`) takibi açar/kapatır |
+| `status` | Modu, izlenen klasörleri, dışarıda bırakılan repoları ve geçerli klasörün izlenip izlenmediğini gösterir |
 | `log --adapter <ad> --event <olay>` | Kancalar tarafından kullanılır. Yerel payload'ı stdin'den okur; her zaman 0 ile çıkar |
 | `collect [--pr\|--branch\|--weekly\|--since X] [--repo yol] [--lang]` | Check-in JSON'unu yazdırır (≤ ~28 KB) |
 | `mark-done [--sha]` | Bu dalın filigranını (watermark) ilerletir |

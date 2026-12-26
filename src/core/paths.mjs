@@ -62,6 +62,26 @@ export function childRepos(dir) {
   }
 }
 
+// Git repositories at any depth below `dir`. Dot-dirs and node_modules are skipped, repositories are not
+// entered (submodules, vendored clones), and the walk is bounded so a huge tree cannot stall a command.
+export function reposUnder(dir, { maxDepth = 8, maxDirs = 20000 } = {}) {
+  const out = [];
+  let seen = 0;
+  const walk = (d, depth) => {
+    if (depth > maxDepth || seen++ > maxDirs) return;
+    let entries;
+    try { entries = readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      if (!e.isDirectory() || e.name.startsWith(".") || e.name === "node_modules") continue;
+      const p = join(d, e.name);
+      if (existsSync(join(p, ".git"))) out.push(p);
+      else walk(p, depth + 1);
+    }
+  };
+  walk(dir, 0);
+  return out.sort();
+}
+
 export function projectDir(cwd) {
   const root = repoRoot(cwd);
   if (!root) return null;

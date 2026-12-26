@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { t } from "./i18n/index.mjs";
 
-export const COMMAND_NAMES = ["install", "uninstall", "init", "disable", "log", "collect", "mark-done", "export"];
+export const COMMAND_NAMES = ["install", "uninstall", "init", "disable", "status", "log", "collect", "mark-done", "export"];
 
 export function parseArgs(argv) {
   const flags = {};
