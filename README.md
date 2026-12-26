@@ -51,7 +51,7 @@ staffcheck collect --since 2026-01-01   # or 7d, or a commit sha
 staffcheck collect --repo ../other-project   # from a parent folder, pick a repo
 ```
 
-**Several projects from one folder:** you can start your agent in a parent folder (e.g. `source/repos`). Edits are attributed to the repository that contains the edited file, and questions you answered are kept per session and shown in every repository that session touched. Tracking stays opt-in: run `staffcheck init` in each repo, and `staffcheck install --recursive` in the parent to add the git hook to every repo below it.
+**Several projects from one folder:** you can start your agent in a parent folder (e.g. `source/repos`). Edits are attributed to the repository that contains the edited file, and questions you answered are kept per session and shown in every repository that session touched. Tracking stays opt-in: run `staffcheck init --recursive` (or `init` in a single repo), and `staffcheck install --recursive` in the parent to add the git hook to every repo below it.
 
 The agent reads that JSON and talks it through with you. At the end it runs `staffcheck mark-done` and can export:
 
@@ -69,7 +69,7 @@ PDF export uses an installed Chrome, Chromium or Edge in headless mode. If none 
 |---|---|
 | `install [--agent claude-code\|git\|all] [--recursive] [--lang en\|tr]` | Idempotent; merges into `~/.claude/settings.json` without touching your other hooks |
 | `uninstall [--agent …] [--purge-data]` | Removes hooks and skill; keeps `~/.staffcheck/` unless `--purge-data` |
-| `init` / `disable` | Turn tracking on/off for the current repo |
+| `init [--recursive]` / `disable` | Turn tracking on/off for the current repo |
 | `log --adapter <name> --event <e>` | Used by hooks. Reads the native payload from stdin; always exits 0 |
 | `collect [--pr\|--branch\|--weekly\|--since X] [--repo path] [--lang]` | Prints the check-in JSON (≤ ~28 KB) |
 | `mark-done [--sha]` | Advances this branch's watermark |

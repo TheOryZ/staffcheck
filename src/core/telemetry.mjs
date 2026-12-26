@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, readdirSync, mkdirSync, writeFileSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { projectDir, staffcheckHome } from "./paths.mjs";
 import { cleanDeep } from "./sanitize.mjs";
@@ -60,6 +60,17 @@ export function readEvents(cwd, { sinceIso, branch } = {}) {
 
 // Session-level state: which tracked repos a session touched, and the events
 // that cannot be tied to one repo (questions, plans). Lives under ~/.staffcheck/sessions/.
+// Session files are only useful while a check-in could still need them.
+export function pruneSessions(maxAgeDays = 30) {
+  try {
+    const cutoff = Date.now() - maxAgeDays * 86400e3;
+    for (const f of readdirSync(sessionsDir())) {
+      if (!/\.jsonl?$/.test(f) || !SESSION_ID.test(f.replace(/\.jsonl?$/, ""))) continue;
+      try { if (statSync(join(sessionsDir(), f)).mtimeMs < cutoff) unlinkSync(join(sessionsDir(), f)); } catch {}
+    }
+  } catch {}
+}
+
 export function readSessionRepos(sid) {
   const f = sessionFile(sid, ".json");
   if (!f) return [];
