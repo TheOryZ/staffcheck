@@ -65,8 +65,23 @@ function relPath(file, cwd) {
   return p.replace(/\\/g, "/");
 }
 
-// "A1: Redis" -> "Redis" (a multi-question result keeps only the first answer).
-const firstAnswer = (result) => String(result ?? "").split("\n")[0].replace(/^A\d+:\s*/, "");
+// The result is multi-line ("Created At: ...", "Duration: 25s", then "A1: ...", "A2: ..."):
+// only the A<n> lines are answers, keyed by question number.
+function answersOf(result) {
+  const out = new Map();
+  for (const line of String(result ?? "").split(/\r?\n/)) {
+    const m = /^A(\d+):\s*(.*)$/.exec(line);
+    if (m) out.set(Number(m[1]), m[2]);
+  }
+  return out;
+}
+
+// args.questions is an array in the hook payload but a JSON string in the transcript.
+function questionsOf(args) {
+  let q = args?.questions;
+  if (typeof q === "string") { try { q = JSON.parse(q); } catch { q = []; } }
+  return Array.isArray(q) ? q : [];
+}
 
 function normalizeEvent(event, payload = {}, cwd = process.cwd()) {
   const head = fastHead(cwd);
@@ -90,9 +105,12 @@ function normalizeEvent(event, payload = {}, cwd = process.cwd()) {
     return make("file_touch", { path, tool: name, is_dependency_file: DEP_FILES.test(path) });
   }
   if (name === "ask_question") {
-    const q = args.questions?.[0] ?? {};
-    const options = (Array.isArray(q.options) ? q.options : []).map((o) => clean(typeof o === "string" ? o : o?.label ?? ""));
-    return make("hitl_decision", { question: clean(q.question ?? ""), options, chosen: clean(firstAnswer(payload.result)) });
+    const answers = answersOf(payload.result);
+    const evs = questionsOf(args).map((q, i) => {
+      const options = (Array.isArray(q?.options) ? q.options : []).map((o) => clean(typeof o === "string" ? o : o?.label ?? ""));
+      return make("hitl_decision", { question: clean(q?.question ?? ""), options, chosen: clean(answers.get(i + 1) ?? "") });
+    });
+    return evs.length === 0 ? null : evs.length === 1 ? evs[0] : evs;
   }
   return null;
 }

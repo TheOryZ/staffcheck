@@ -62,6 +62,30 @@ test("ask_question -> hitl_decision, answer parsed from the 'A1: ' result", () =
   assert.equal(norm(r, "tool-use", { toolCall: { name: "ask_question", args: q }, result: "A1: " }).data.chosen, "");
 });
 
+// Shapes taken from a real interactive agy session: one ask_question call carrying two questions.
+const REAL_RESULT = "Created At: 2026-12-26T17:45:48+03:00\nCompleted At: 2026-12-26T17:46:13+03:00\nDuration: 25s\nA1: (Recommended) Add a cap\nA2: Keep current scope";
+const TWO_Q = [
+  { is_multi_select: false, options: ["(Recommended) Add a cap", "Sweep"], question: "Cache growth?" },
+  { is_multi_select: false, options: ["JWT claims", "Keep current scope"], question: "Next priority?" },
+];
+
+test("one ask_question call with two questions -> two hitl_decisions with their own answers", () => {
+  const r = makeTempRepo();
+  const evs = norm(r, "tool-use", { toolCall: { name: "ask_question", args: { questions: TWO_Q } }, result: REAL_RESULT });
+  assert.ok(Array.isArray(evs));
+  assert.deepEqual(evs.map((e) => e.type), ["hitl_decision", "hitl_decision"]);
+  assert.deepEqual(evs.map((e) => e.data.question), ["Cache growth?", "Next priority?"]);
+  assert.deepEqual(evs.map((e) => e.data.chosen), ["(Recommended) Add a cap", "Keep current scope"]);
+  assert.deepEqual(evs[1].data.options, ["JWT claims", "Keep current scope"]);
+});
+
+test("questions given as a JSON string (as in the transcript) are accepted; metadata lines are never an answer", () => {
+  const r = makeTempRepo();
+  const evs = norm(r, "tool-use", { toolCall: { name: "ask_question", args: { questions: JSON.stringify(TWO_Q) } }, result: "Duration: 25s" });
+  assert.equal(evs.length, 2);
+  assert.deepEqual(evs.map((e) => e.data.chosen), ["", ""]);
+});
+
 test("repo comes from the edited file's Path, else cwd/workspacePaths", () => {
   const a = makeTempRepo();
   const b = makeTempRepo();
@@ -144,4 +168,18 @@ test("end to end: hook commands log events for the workspace repo, even when run
   assert.equal(evs[1].data.path, "lib/z.js");
   assert.equal(evs[2].data.chosen, "Redis");
   assert.ok(evs.every((x) => x.adapter === "antigravity" && x.session_id === "conv-1"));
+});
+
+test("end to end: a two-question ask_question lands as two decisions in the session log and the repo log", () => {
+  const home = makeTempHome();
+  const repo = makeTempRepo();
+  const run = (args, input) => spawnSync(process.execPath, [BIN, ...args], { env: { ...process.env }, input, encoding: "utf8", cwd: repo.dir });
+  assert.equal(run(["init"]).status, 0);
+  const payload = JSON.stringify(base(repo, { toolCall: { name: "ask_question", args: { questions: TWO_Q } }, result: REAL_RESULT }));
+  assert.equal(run(["log", "--adapter", "antigravity", "--event", "tool-use"], payload).status, 0);
+  const lines = (p) => readFileSync(p, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const sess = lines(join(home, "sessions", "conv-1.jsonl"));
+  assert.deepEqual(sess.map((e) => e.data.chosen), ["(Recommended) Add a cap", "Keep current scope"]);
+  const files = readdirSync(join(home, "projects"), { recursive: true }).filter((f) => /events-.*\.jsonl$/.test(f));
+  assert.equal(lines(join(home, "projects", files[0])).filter((e) => e.type === "hitl_decision").length, 2);
 });
