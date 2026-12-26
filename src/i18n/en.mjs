@@ -86,6 +86,7 @@ export default {
   "export.bad_format": "Unknown format {format}. Use md, html, pdf or adr.",
   "install.skipped_hookspath": "Skipped {agent}: this repository sets core.hooksPath (husky or similar), so no hook was written.",
   "report.reason.env_file": "Environment file (not read)",
+  "init.no_repos_below": "No git repositories found directly below this folder.",
   "collect.not_a_repo": "This folder is not a git repository. Tracked repositories below it: {repos}. Run collect inside one of them or pass --repo <path>.",
   "collect.anchor_unresolved": "Could not resolve the starting point for this scope (no main/master branch or unknown ref). Nothing was analysed; pass --since <sha|date|7d>.",
 };

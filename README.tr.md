@@ -51,7 +51,7 @@ staffcheck collect --since 2026-01-01   # ya da 7d, ya da bir commit sha'sı
 staffcheck collect --repo ../baska-proje    # üst klasörden bir depo seçin
 ```
 
-**Tek klasörden birden çok proje:** ajanınızı bir üst klasörde (örn. `source/repos`) başlatabilirsiniz. Düzenlemeler, düzenlenen dosyayı içeren depoya yazılır; yanıtladığınız sorular oturum bazında saklanır ve o oturumun dokunduğu her depoda görünür. Takip yine isteğe bağlıdır: her depoda `staffcheck init`, üst klasörde ise altındaki tüm depolara git kancasını eklemek için `staffcheck install --recursive` çalıştırın.
+**Tek klasörden birden çok proje:** ajanınızı bir üst klasörde (örn. `source/repos`) başlatabilirsiniz. Düzenlemeler, düzenlenen dosyayı içeren depoya yazılır; yanıtladığınız sorular oturum bazında saklanır ve o oturumun dokunduğu her depoda görünür. Takip yine isteğe bağlıdır: `staffcheck init --recursive` (ya da tek depoda `init`), üst klasörde ise altındaki tüm depolara git kancasını eklemek için `staffcheck install --recursive` çalıştırın.
 
 Ajan bu JSON'u okur ve sizinle konuşarak üzerinden geçer. Sonunda `staffcheck mark-done` çalıştırır ve dışa aktarabilir:
 
@@ -69,7 +69,7 @@ PDF dışa aktarma, kurulu bir Chrome, Chromium veya Edge'i başsız (headless) 
 |---|---|
 | `install [--agent claude-code\|git\|all] [--recursive] [--lang en\|tr]` | Tekrarlanabilir (idempotent); diğer kancalarınıza dokunmadan `~/.claude/settings.json` içine birleştirir |
 | `uninstall [--agent …] [--purge-data]` | Kancaları ve skill'i kaldırır; `--purge-data` yoksa `~/.staffcheck/` kalır |
-| `init` / `disable` | Geçerli repo için takibi açar/kapatır |
+| `init [--recursive]` / `disable` | Geçerli repo için takibi açar/kapatır |
 | `log --adapter <ad> --event <olay>` | Kancalar tarafından kullanılır. Yerel payload'ı stdin'den okur; her zaman 0 ile çıkar |
 | `collect [--pr\|--branch\|--weekly\|--since X] [--repo yol] [--lang]` | Check-in JSON'unu yazdırır (≤ ~28 KB) |
 | `mark-done [--sha]` | Bu dalın filigranını (watermark) ilerletir |

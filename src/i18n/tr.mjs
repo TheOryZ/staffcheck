@@ -86,6 +86,7 @@ export default {
   "export.bad_format": "Bilinmeyen biçim {format}. md, html, pdf veya adr kullanın.",
   "install.skipped_hookspath": "{agent} atlandı: bu depo core.hooksPath ayarlıyor (husky vb.), bu yüzden hook yazılmadı.",
   "report.reason.env_file": "Ortam dosyası (okunmadı)",
+  "init.no_repos_below": "Bu klasörün hemen altında git deposu bulunamadı.",
   "collect.not_a_repo": "Bu klasör bir git deposu değil. Altındaki takipli depolar: {repos}. collect komutunu bunlardan birinin içinde çalıştırın ya da --repo <yol> verin.",
   "collect.anchor_unresolved": "Bu kapsam için başlangıç noktası çözülemedi (main/master dalı yok veya bilinmeyen ref). Hiçbir şey analiz edilmedi; --since <sha|tarih|7d> verin.",
 };
