@@ -12,6 +12,7 @@ export function makeTempHome() {
   process.env.STAFFCHECK_HOME = dir;
   process.env.STAFFCHECK_CLAUDE_HOME = mkdtempSync(join(tmpdir(), "sc-claude-"));
   process.env.STAFFCHECK_CURSOR_HOME = mkdtempSync(join(tmpdir(), "sc-cursor-"));
+  process.env.STAFFCHECK_ANTIGRAVITY_HOME = mkdtempSync(join(tmpdir(), "sc-agy-"));
   return dir;
 }
 
