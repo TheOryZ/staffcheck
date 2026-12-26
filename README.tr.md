@@ -70,6 +70,7 @@ PDF dışa aktarma, kurulu bir Chrome, Chromium veya Edge'i başsız (headless) 
 | `install [--agent claude-code\|git\|all] [--recursive] [--lang en\|tr]` | Tekrarlanabilir (idempotent); diğer kancalarınıza dokunmadan `~/.claude/settings.json` içine birleştirir |
 | `uninstall [--agent …] [--purge-data]` | Kancaları ve skill'i kaldırır; `--purge-data` yoksa `~/.staffcheck/` kalır |
 | `init [--root [dizin]] [--recursive]` / `disable [--root [dizin]]` | Geçerli repo için ya da bir klasörün altındaki tüm repolar için (`--root`) takibi açar/kapatır |
+| `help [komut]` | Tüm komutları birer satırlık açıklamayla listeler; `help <komut>` (ya da `<komut> --help`) o komutun seçeneklerini gösterir |
 | `status` | Modu, izlenen klasörleri, dışarıda bırakılan repoları ve geçerli klasörün izlenip izlenmediğini gösterir |
 | `log --adapter <ad> --event <olay>` | Kancalar tarafından kullanılır. Yerel payload'ı stdin'den okur; her zaman 0 ile çıkar |
 | `collect [--pr\|--branch\|--weekly\|--since X] [--repo yol] [--lang]` | Check-in JSON'unu yazdırır (≤ ~28 KB) |
