@@ -24,7 +24,7 @@ AI agents ship code fast, but you slowly lose the mental model of what was decid
 | Claude Code (hooks + skill) | ✅ 0.1 |
 | Any agent via git (`collect --pr`, `--weekly`, optional post-commit hook) | ✅ 0.1 |
 | Cursor (hooks + skill) | 🧪 experimental: written from docs, not yet run in a real Cursor. No question events, so the check-in rests on code changes only. Install with `staffcheck install --agent cursor`; a plain `install` adds it only if `~/.cursor` exists. Cursor can also import Claude Code hooks, so installing both may log an edit twice |
-| Antigravity CLI (hooks + skill) | 🧪 experimental: checked against a real `agy` 1.5.32 run on Windows (session, file edits and `ask_question` are logged). No session-end event exists. Install with `staffcheck install --agent antigravity`; a plain `install` adds it only if `~/.gemini` exists. Restart `agy` after installing |
+| Antigravity CLI (hooks + skill) | ✅ 0.1: session, file edits (`write_file`/`edit_file`) and `ask_question` answers are logged (one decision per question). No session-end event exists. Install with `staffcheck install --agent antigravity`; a plain `install` adds it only if `~/.gemini` exists. Restart `agy` after installing |
 | Windows 10/11 | ✅ tested manually and in CI |
 | macOS, Linux | ✅ tested in CI (macOS, Ubuntu; Node 20 and 22); not yet used by hand |
 
@@ -35,13 +35,21 @@ git clone https://github.com/TheOryZ/staffcheck.git
 cd staffcheck
 npm link                      # or call: node bin/staffcheck.mjs <command>
 
-cd your-project
-staffcheck install            # Claude Code hooks + skill, plus a git post-commit hook in THIS repo
-                              # (skipped if the repo sets core.hooksPath, e.g. husky)
-staffcheck init               # tracking is opt-in per repository
+# once per machine, for each agent you use (add --lang tr for Turkish check-ins):
+staffcheck install --agent claude-code     # hooks + the /staffcheck skill
+staffcheck install --agent antigravity     # same for the Antigravity CLI
+
+# tell it what to track (opt-in): every repository below a folder, at any depth ...
+staffcheck init --root ~/source/repos
+# ... or just one repository:  cd your-project && staffcheck init
+
+staffcheck status                          # shows exactly what is tracked and why
+staffcheck help                            # every command, one line each
 ```
 
-Work with your agent as usual. When you want a check-in, ask it: **"run the staffcheck skill"** (Claude Code) or just run:
+Restart agent sessions that were already open: hooks are read when a session starts. A plain `staffcheck install` installs Claude Code, plus a git post-commit hook in the current repo (skipped if it sets `core.hooksPath`, e.g. husky), and Cursor or Antigravity only when `~/.cursor` or `~/.gemini` exist.
+
+Work with your agent as usual. When you want a check-in, type **`/staffcheck`** in Claude Code or Antigravity (or ask it to "run the staffcheck skill"), or run:
 
 ```bash
 staffcheck collect            # since your last check-in
@@ -67,7 +75,7 @@ PDF export uses an installed Chrome, Chromium or Edge in headless mode. If none 
 
 | Command | What it does |
 |---|---|
-| `install [--agent claude-code\|git\|all] [--recursive] [--lang en\|tr]` | Idempotent; merges into `~/.claude/settings.json` without touching your other hooks |
+| `install [--agent claude-code\|antigravity\|cursor\|git\|all] [--recursive] [--lang en\|tr]` | Idempotent; merges into the agent's own settings (`~/.claude/settings.json`, `~/.gemini/config/hooks.json`, `~/.cursor/hooks.json`) without touching your other hooks |
 | `uninstall [--agent …] [--purge-data]` | Removes hooks and skill; keeps `~/.staffcheck/` unless `--purge-data` |
 | `init [--root [dir]] [--recursive]` / `disable [--root [dir]]` | Turn tracking on/off for the current repo, or for every repo below a folder (`--root`) |
 | `help [command]` | Lists every command with a one-line description; `help <command>` (or `<command> --help`) shows that command's options |
@@ -77,7 +85,7 @@ PDF export uses an installed Chrome, Chromium or Edge in headless mode. If none 
 | `mark-done [--sha]` | Advances this branch's watermark |
 | `export --format md\|html\|pdf\|adr --input file.json [--out] [--lang]` | Writes the summary, ADR or brief |
 
-Set `STAFFCHECK_HOME` to move the data directory. Config lives in `~/.staffcheck/config.json` (`mode`: `opt-in` or `all`).
+Set `STAFFCHECK_HOME` to move the data directory. Config lives in `~/.staffcheck/config.json`: `lang`, `mode` (`opt-in` or `all`, where `all` tracks every repository on the machine and is not exposed on the CLI on purpose), the tracked `roots`, and `enabled_repos` / `disabled_repos`. `staffcheck status` is the readable view of it.
 
 ## How the risk triage works (no LLM)
 
@@ -95,7 +103,16 @@ The JSON shapes (`NormalizedEvent`, `collect` output, check-in result) are defin
 
 ## Privacy
 
-Telemetry stores only sanitized paths, event types, branch/sha and short redacted strings (≤ 200 chars). `.env*` touches are dropped, tokens/keys/passwords are redacted, file contents are never written. Nothing leaves your machine.
+Telemetry stores only sanitized paths, event types, branch/sha and short redacted strings (≤ 200 chars): the first line of a commit message, and the questions and answers of decisions you made with your agent. `.env*` touches are dropped, tokens/keys/passwords are redacted, file contents are never written. The redaction is pattern-based, so treat it as a safety net, not a guarantee.
+
+`staffcheck` itself never sends anything over the network. One thing to keep in mind: when you run a check-in, your agent reads the `collect` output (small redacted diff excerpts, ≤ ~28 KB), so those excerpts go to that agent's model provider, just like the code it already works on. Track only the folders you are comfortable with, and check your employer's policy before tracking work repositories.
+
+## Troubleshooting
+
+- **Nothing is being recorded:** run `staffcheck status` in the repository. Then check that the agent session was started *after* `install` (Antigravity: restart `agy`).
+- **PowerShell blocks `npm link` / `staffcheck`:** run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once.
+- **A repository is tracked that you do not want:** `staffcheck disable` inside it (works for repositories covered by `--root`, too).
+- **To stop everything:** `staffcheck uninstall` for each agent, `staffcheck disable --root <folder>`, and delete `~/.staffcheck/` (or `uninstall --purge-data`).
 
 ## Development
 

@@ -24,7 +24,7 @@ Yapay zekâ ajanları kodu hızlı teslim eder, ama neyin neden karara bağland�
 | Claude Code (kancalar + skill) | ✅ 0.1 |
 | Git üzerinden herhangi bir ajan (`collect --pr`, `--weekly`, isteğe bağlı post-commit kancası) | ✅ 0.1 |
 | Cursor (kancalar + skill) | 🧪 deneysel: dokümandan yazıldı, gerçek Cursor'da henüz çalıştırılmadı. Soru olayı yok, bu yüzden check-in yalnızca kod değişikliklerine dayanır. `staffcheck install --agent cursor` ile kurulur; düz `install` onu yalnızca `~/.cursor` varsa ekler. Cursor, Claude Code kancalarını da içe aktarabildiği için ikisini birden kurmak bir düzenlemeyi iki kez kaydedebilir |
-| Antigravity CLI (kancalar + skill) | 🧪 deneysel: Windows'ta gerçek bir `agy` 1.5.32 çalıştırmasıyla doğrulandı (oturum, dosya düzenlemeleri ve `ask_question` kaydedilir). Oturum sonu olayı yok. `staffcheck install --agent antigravity` ile kurulur; düz `install` onu yalnızca `~/.gemini` varsa ekler. Kurduktan sonra `agy`'yi yeniden başlatın |
+| Antigravity CLI (kancalar + skill) | ✅ 0.1: oturum, dosya düzenlemeleri (`write_file`/`edit_file`) ve `ask_question` cevapları kaydedilir (her soru için ayrı karar). Oturum sonu olayı yok. `staffcheck install --agent antigravity` ile kurulur; düz `install` onu yalnızca `~/.gemini` varsa ekler. Kurduktan sonra `agy`'yi yeniden başlatın |
 | Windows 10/11 | ✅ elle ve CI'da test edildi |
 | macOS, Linux | ✅ CI'da test edildi (macOS, Ubuntu; Node 20 ve 22); henüz elle denenmedi |
 
@@ -35,13 +35,21 @@ git clone https://github.com/TheOryZ/staffcheck.git
 cd staffcheck
 npm link                      # ya da: node bin/staffcheck.mjs <komut>
 
-cd projeniz
-staffcheck install            # Claude Code kancaları + skill, ayrıca BU repoya git post-commit kancası
-                              # (repo core.hooksPath ayarlıyorsa, örn. husky, atlanır)
-staffcheck init               # takip, repo başına isteğe bağlıdır (opt-in)
+# makine başına bir kez, kullandığınız her ajan için (Türkçe check-in için --lang tr ekleyin):
+staffcheck install --agent claude-code     # kancalar + /staffcheck skill'i
+staffcheck install --agent antigravity     # Antigravity CLI için aynısı
+
+# neyin izleneceğini söyleyin (opt-in): bir klasörün altındaki her depo, her derinlikte ...
+staffcheck init --root ~/source/repos
+# ... ya da tek bir depo:  cd projeniz && staffcheck init
+
+staffcheck status                          # tam olarak neyin neden izlendiğini gösterir
+staffcheck help                            # tüm komutlar, birer satır
 ```
 
-Ajanınızla her zamanki gibi çalışın. Check-in istediğinizde ajana şunu söyleyin: **"staffcheck skill'ini çalıştır"** (Claude Code) ya da doğrudan şunu çalıştırın:
+Zaten açık olan ajan oturumlarını yeniden başlatın: kancalar oturum başında okunur. Düz `staffcheck install` Claude Code'u, ayrıca geçerli repoya git post-commit kancasını (repo `core.hooksPath` ayarlıyorsa, örn. husky, atlanır) kurar; Cursor ve Antigravity'yi ise yalnızca `~/.cursor` veya `~/.gemini` varsa ekler.
+
+Ajanınızla her zamanki gibi çalışın. Check-in istediğinizde Claude Code ya da Antigravity'de **`/staffcheck`** yazın (ya da ajana "staffcheck skill'ini çalıştır" deyin) veya doğrudan şunu çalıştırın:
 
 ```bash
 staffcheck collect            # son check-in'inizden beri
@@ -67,7 +75,7 @@ PDF dışa aktarma, kurulu bir Chrome, Chromium veya Edge'i başsız (headless) 
 
 | Komut | Ne yapar |
 |---|---|
-| `install [--agent claude-code\|git\|all] [--recursive] [--lang en\|tr]` | Tekrarlanabilir (idempotent); diğer kancalarınıza dokunmadan `~/.claude/settings.json` içine birleştirir |
+| `install [--agent claude-code\|antigravity\|cursor\|git\|all] [--recursive] [--lang en\|tr]` | Tekrarlanabilir (idempotent); diğer kancalarınıza dokunmadan ajanın kendi ayarına birleştirir (`~/.claude/settings.json`, `~/.gemini/config/hooks.json`, `~/.cursor/hooks.json`) |
 | `uninstall [--agent …] [--purge-data]` | Kancaları ve skill'i kaldırır; `--purge-data` yoksa `~/.staffcheck/` kalır |
 | `init [--root [dizin]] [--recursive]` / `disable [--root [dizin]]` | Geçerli repo için ya da bir klasörün altındaki tüm repolar için (`--root`) takibi açar/kapatır |
 | `help [komut]` | Tüm komutları birer satırlık açıklamayla listeler; `help <komut>` (ya da `<komut> --help`) o komutun seçeneklerini gösterir |
@@ -77,7 +85,7 @@ PDF dışa aktarma, kurulu bir Chrome, Chromium veya Edge'i başsız (headless) 
 | `mark-done [--sha]` | Bu dalın filigranını (watermark) ilerletir |
 | `export --format md\|html\|pdf\|adr --input dosya.json [--out] [--lang]` | Özeti, ADR'yi veya brief'i yazar |
 
-Veri dizinini taşımak için `STAFFCHECK_HOME` ayarlayın. Yapılandırma `~/.staffcheck/config.json` içindedir (`mode`: `opt-in` veya `all`).
+Veri dizinini taşımak için `STAFFCHECK_HOME` ayarlayın. Yapılandırma `~/.staffcheck/config.json` içindedir: `lang`, `mode` (`opt-in` veya `all`; `all` makinedeki her depoyu izler ve bilerek komut satırından açılmaz), izlenen `roots` ve `enabled_repos` / `disabled_repos`. `staffcheck status` bunun okunabilir halidir.
 
 ## Risk triyajı nasıl çalışır (LLM yok)
 
@@ -95,7 +103,16 @@ JSON şekilleri (`NormalizedEvent`, `collect` çıktısı, check-in sonucu) kayn
 
 ## Gizlilik
 
-Telemetri yalnızca temizlenmiş yolları, olay türlerini, dal/sha bilgisini ve kısa, maskelenmiş metinleri (≤ 200 karakter) saklar. `.env*` dosyalarına dokunuşlar düşürülür, token/anahtar/parolalar maskelenir, dosya içerikleri asla yazılmaz. Makinenizden hiçbir şey dışarı çıkmaz.
+Telemetri yalnızca temizlenmiş yolları, olay türlerini, dal/sha bilgisini ve kısa, maskelenmiş metinleri (≤ 200 karakter) saklar: bir commit mesajının ilk satırı ile ajanınızla verdiğiniz kararların soruları ve cevapları. `.env*` dosyalarına dokunuşlar düşürülür, token/anahtar/parolalar maskelenir, dosya içerikleri asla yazılmaz. Maskeleme desen tabanlıdır, bu yüzden bir garanti değil, ek bir güvenlik ağı olarak düşünün.
+
+`staffcheck` kendisi ağ üzerinden hiçbir şey göndermez. Akılda tutulması gereken tek nokta: check-in çalıştırdığınızda ajanınız `collect` çıktısını (küçük, maskelenmiş fark parçaları, ≤ ~28 KB) okur; yani bu parçalar, ajanın zaten üzerinde çalıştığı kod gibi, o ajanın model sağlayıcısına gider. Yalnızca rahat olduğunuz klasörleri izleyin ve iş depolarını izlemeden önce işvereninizin politikasına bakın.
+
+## Sorun giderme
+
+- **Hiçbir şey kaydedilmiyor:** depoda `staffcheck status` çalıştırın. Sonra ajan oturumunun `install`'dan *sonra* açıldığını kontrol edin (Antigravity: `agy`'yi yeniden başlatın).
+- **PowerShell `npm link` / `staffcheck` komutunu engelliyor:** bir kez `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` çalıştırın.
+- **İstemediğiniz bir depo izleniyor:** içinde `staffcheck disable` çalıştırın (`--root` kapsamındaki depolar için de çalışır).
+- **Her şeyi durdurmak için:** her ajan için `staffcheck uninstall`, `staffcheck disable --root <klasör>` ve `~/.staffcheck/` klasörünü silin (ya da `uninstall --purge-data`).
 
 ## Geliştirme
 
