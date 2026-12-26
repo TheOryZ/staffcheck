@@ -25,8 +25,8 @@ AI agents ship code fast, but you slowly lose the mental model of what was decid
 | Any agent via git (`collect --pr`, `--weekly`, optional post-commit hook) | ✅ 0.1 |
 | Cursor | 🔜 next |
 | Antigravity CLI | 🔜 next |
-| Verified on Windows 10/11 | ✅ |
-| macOS / Linux (code is platform-neutral; CI matrix pending) | 🔜 next |
+| Windows 10/11 | ✅ tested manually and in CI |
+| macOS, Linux | ✅ tested in CI (macOS, Ubuntu; Node 20 and 22); not yet used by hand |
 
 ## Quick start
 

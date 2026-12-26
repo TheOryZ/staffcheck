@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, existsSync, utimesSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, existsSync, utimesSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -156,4 +156,15 @@ test("collect prunes session files older than 30 days and nothing else", () => {
   for (const f of ["OLD.json", "OLD.jsonl", "notes.txt"]) utimesSync(join(dir, f), old, old);
   assert.equal(runCli(["collect"], { cwd: repos.repoA }).code, 0);
   assert.deepEqual(readdirSync(dir).sort(), ["NEW.json", "NEW.jsonl", "notes.txt"]);
+});
+
+test("a file reached through a symlinked path is still stored repo-relative (macOS /var -> /private/var)", () => {
+  makeTempHome();
+  const { repos } = makeParent(["repoA"]);
+  runCli(["init"], { cwd: repos.repoA });
+  const holder = mkdtempSync(join(tmpdir(), "sc-link-"));
+  const link = join(holder, "alias");
+  symlinkSync(repos.repoA, link, "junction");
+  runCli(["log", "--adapter", "claude-code", "--event", "tool-use"], { cwd: link, stdin: JSON.stringify({ session_id: "L", cwd: link, tool_name: "Write", tool_input: { file_path: join(link, "src", "a.js") } }) });
+  assert.equal(eventsOf(repos.repoA).filter((e) => e.type === "file_touch")[0]?.data.path, "src/a.js");
 });
