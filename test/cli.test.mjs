@@ -23,6 +23,7 @@ import { COMMAND_USAGE } from "../src/help.mjs";
 import en from "../src/i18n/en.mjs";
 
 test("help lists every command with a one-line description", () => {
+  makeTempHome(); // never read the real saved language
   for (const args of [["help"], ["--help"], []]) {
     const r = runCli(args);
     assert.equal(r.code, 0);
@@ -43,6 +44,7 @@ test("every command has a description, usage lines and a help entry (guards drif
 });
 
 test("help <command> and <command> --help show that command's usage", () => {
+  makeTempHome(); // never read the real saved language
   for (const args of [["help", "init"], ["init", "--help"]]) {
     const r = runCli(args);
     assert.equal(r.code, 0);
@@ -53,6 +55,7 @@ test("help <command> and <command> --help show that command's usage", () => {
 });
 
 test("help for an unknown command fails; Turkish help is translated", () => {
+  makeTempHome(); // never read the real saved language
   const bad = runCli(["help", "nope"]);
   assert.equal(bad.code, 1);
   assert.ok(bad.stderr.length > 0);
@@ -64,4 +67,20 @@ test("help for an unknown command fails; Turkish help is translated", () => {
 
 test("--version still prints only the version", () => {
   assert.match(runCli(["--version"]).stdout.trim(), /^\d+\.\d+\.\d+/);
+});
+
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { makeTempHome } from "./helpers.mjs";
+
+test("help follows the saved language; an explicit --lang still wins", () => {
+  const home = makeTempHome();
+  writeFileSync(join(home, "config.json"), JSON.stringify({ mode: "opt-in", lang: "tr" }));
+  const saved = runCli(["help"]);
+  assert.match(saved.stdout, /Komutlar:/);
+  assert.match(runCli(["help", "init"]).stdout, /Kullanım:/);
+  assert.match(runCli(["init", "--help"]).stdout, /Kullanım:/);
+  assert.match(runCli(["help", "--lang", "en"]).stdout, /Commands:/);
+  assert.match(runCli(["help", "nope"]).stderr, /Bilinmeyen komut/);
+  assert.match(runCli(["nope"]).stderr, /Bilinmeyen komut/);
 });
