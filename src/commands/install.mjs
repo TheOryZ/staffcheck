@@ -1,4 +1,5 @@
 import { basename } from "node:path";
+import { isEphemeralBin } from "../adapters/bin.mjs";
 import { getAdapter, resolveAgents, PLANNED_AGENTS } from "../adapters/index.mjs";
 import { childRepos } from "../core/paths.mjs";
 import { writeConfig } from "../core/state.mjs";
@@ -8,6 +9,10 @@ import { langOf } from "./util.mjs";
 export default async function install(args, io) {
   const agent = typeof args.flags.agent === "string" ? args.flags.agent : "all";
   const lang = langOf(args);
+  if (isEphemeralBin()) {
+    io.err(t("install.ephemeral_bin", {}, lang) + "\n");
+    return 1;
+  }
   if (PLANNED_AGENTS.includes(agent)) {
     io.out(t("cli.coming_later", { agent }, lang) + "\n");
     return 0;

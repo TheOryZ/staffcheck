@@ -27,11 +27,26 @@ test("session-start captures base_sha", () => {
   assert.match(e.data.base_sha, /^[0-9a-f]{7}$/);
   assert.equal(e.session_id, "s1");
 });
-test("AskUserQuestion -> hitl_decision", () => {
+test("AskUserQuestion -> hitl_decision (single and multi-question)", () => {
   const r = makeTempRepo();
   const e = norm(r, "tool-use", { tool_name: "AskUserQuestion", tool_input: { questions: [{ question: "Cache strategy?", options: [{ label: "In-memory" }, { label: "Redis" }] }] }, tool_response: { answers: { "Cache strategy?": "Redis" } } });
   assert.equal(e.type, "hitl_decision");
   assert.deepEqual(e.data, { question: "Cache strategy?", options: ["In-memory", "Redis"], chosen: "Redis" });
+
+  const multi = norm(r, "tool-use", {
+    tool_name: "AskUserQuestion",
+    tool_input: {
+      questions: [
+        { question: "Cache strategy?", options: [{ label: "In-memory" }, { label: "Redis" }] },
+        { question: "Retry policy?", options: [{ label: "None" }, { label: "Exponential" }] },
+      ],
+    },
+    tool_response: { answers: { "Retry policy?": "Exponential", "Cache strategy?": "In-memory" } },
+  });
+  assert.ok(Array.isArray(multi));
+  assert.equal(multi.length, 2);
+  assert.deepEqual(multi.map((x) => x.data.question), ["Cache strategy?", "Retry policy?"]);
+  assert.deepEqual(multi.map((x) => x.data.chosen), ["In-memory", "Exponential"]);
 });
 test("ExitPlanMode -> plan_approved", () => {
   const r = makeTempRepo();

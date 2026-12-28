@@ -1,14 +1,14 @@
 import { homedir } from "node:os";
-import { join, dirname, relative, isAbsolute } from "node:path";
-import { fileURLToPath } from "node:url";
-import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, rmSync, renameSync } from "node:fs";
+import { join, isAbsolute } from "node:path";
+import { existsSync } from "node:fs";
 import { fastHead } from "../core/git.mjs";
-import { realPathLoose, repoRoot, repoRootOfPath } from "../core/paths.mjs";
+import { repoRootOfPath } from "../core/paths.mjs";
+import { DEPENDENCY_FILE } from "../core/risk.mjs";
 import { isEnvPath } from "../core/sanitize.mjs";
-import { buildStaffPrompt } from "../prompts/staff-engineer.mjs";
+import { hookCommand } from "./bin.mjs";
+import { SettingsUnparseable, readJsonObject, writeJsonWithBackup, relPath, writeSkillFile, removeSkillDir, inspectHookCommands } from "./_shared.mjs";
 
 const NAME = "cursor";
-const BIN = fileURLToPath(new URL("../../bin/staffcheck.mjs", import.meta.url)).replace(/\\/g, "/");
 const MARK = `log --adapter ${NAME}`;
 // [Cursor hook name, staffcheck --event value]
 const HOOKS = [
@@ -17,57 +17,20 @@ const HOOKS = [
   ["preCompact", "pre-compact"],
   ["sessionEnd", "session-end"],
 ];
-const DEP_FILES = /(^|\/)(package\.json|pyproject\.toml|go\.mod|Cargo\.toml|Dockerfile|[^/]+\.csproj)$/i;
 
 const cursorDir = () => join(process.env.STAFFCHECK_CURSOR_HOME || homedir(), ".cursor");
 export const cursorHooksPath = () => join(cursorDir(), "hooks.json");
 const skillDir = () => join(cursorDir(), "skills", "staffcheck");
-// Starts with a bare `node` so it also works when Cursor runs hooks through PowerShell.
-const commandFor = (event) => `node "${BIN}" ${MARK} --event ${event}`;
+const commandFor = (event) => hookCommand(NAME, event);
 const isOurs = (h) => typeof h?.command === "string" && h.command.includes(MARK);
-
-class SettingsUnparseable extends Error {
-  constructor(path) {
-    super(`Cannot parse ${path}; refusing to modify it.`);
-    this.name = "SettingsUnparseable";
-  }
-}
 
 function readHooksFile() {
   const p = cursorHooksPath();
-  if (!existsSync(p)) return { exists: false, data: {} };
-  try {
-    const raw = readFileSync(p, "utf8").replace(/^﻿/, "");
-    if (!raw.trim()) return { exists: true, data: {} };
-    const data = JSON.parse(raw);
-    if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("not an object");
-    if (data.hooks !== undefined && (!data.hooks || typeof data.hooks !== "object" || Array.isArray(data.hooks))) throw new Error("hooks not an object");
-    return { exists: true, data };
-  } catch {
+  const res = readJsonObject(p);
+  if (res.data.hooks !== undefined && (!res.data.hooks || typeof res.data.hooks !== "object" || Array.isArray(res.data.hooks))) {
     throw new SettingsUnparseable(p);
   }
-}
-
-function writeHooksFile(data, existed) {
-  const p = cursorHooksPath();
-  mkdirSync(dirname(p), { recursive: true });
-  if (existed) {
-    const bak = p + ".staffcheck.bak";
-    if (!existsSync(bak)) copyFileSync(p, bak);
-  }
-  const tmp = `${p}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n");
-  renameSync(tmp, p);
-}
-
-function relPath(file, cwd) {
-  const root = repoRoot(cwd) ?? cwd;
-  let p = String(file);
-  if (isAbsolute(p)) {
-    const r = relative(root, realPathLoose(p));
-    if (r && !r.startsWith("..") && !isAbsolute(r)) p = r;
-  }
-  return p.replace(/\\/g, "/");
+  return res;
 }
 
 // Only the path is kept: the edit bodies (old_string/new_string) are never stored.
@@ -92,7 +55,7 @@ function normalizeEvent(event, payload = {}, cwd = process.cwd()) {
       const file = payload.file_path;
       if (typeof file !== "string" || !file || isEnvPath(file)) return null;
       const path = relPath(file, cwd);
-      return make("file_touch", { path, tool: "Edit", is_dependency_file: DEP_FILES.test(path) });
+      return make("file_touch", { path, tool: "Edit", is_dependency_file: DEPENDENCY_FILE.test(path) });
     }
     default:
       return null;
@@ -118,12 +81,13 @@ function resolveRepoDir(event, payload = {}, cwd = process.cwd()) {
 }
 
 function install({ lang = "en" } = {}) {
+  const p = cursorHooksPath();
   const { exists, data } = readHooksFile();
   let changed = false;
   if (data.version === undefined) { data.version = 1; changed = true; }
   data.hooks = data.hooks ?? {};
   for (const [name, arg] of HOOKS) {
-    if (data.hooks[name] !== undefined && !Array.isArray(data.hooks[name])) throw new SettingsUnparseable(cursorHooksPath());
+    if (data.hooks[name] !== undefined && !Array.isArray(data.hooks[name])) throw new SettingsUnparseable(p);
     const arr = data.hooks[name] ?? [];
     const command = commandFor(arg);
     const mine = arr.find(isOurs);
@@ -135,22 +99,16 @@ function install({ lang = "en" } = {}) {
     }
     data.hooks[name] = arr;
   }
-  if (changed) writeHooksFile(data, exists);
+  if (changed) writeJsonWithBackup(p, data, exists);
 
-  const skill = join(skillDir(), "SKILL.md");
-  const text = buildStaffPrompt(lang, { format: "skill" });
-  let skillChanged = true;
-  try { skillChanged = readFileSync(skill, "utf8") !== text; } catch {}
-  if (skillChanged) {
-    mkdirSync(skillDir(), { recursive: true });
-    writeFileSync(skill, text);
-  }
-  return { changed: changed || skillChanged, files: [cursorHooksPath(), skill] };
+  const { skill, changed: skillChanged } = writeSkillFile(skillDir(), lang);
+  return { changed: changed || skillChanged, files: [p, skill] };
 }
 
 function uninstall() {
   let changed = false;
-  if (existsSync(cursorHooksPath())) {
+  const p = cursorHooksPath();
+  if (existsSync(p)) {
     const { data } = readHooksFile();
     if (data.hooks) {
       for (const name of Object.keys(data.hooks)) {
@@ -163,13 +121,30 @@ function uninstall() {
       }
       if (Object.keys(data.hooks).length === 0) delete data.hooks;
     }
-    if (changed) writeHooksFile(data, true);
+    if (changed) writeJsonWithBackup(p, data, true);
   }
-  if (existsSync(skillDir())) {
-    rmSync(skillDir(), { recursive: true, force: true });
-    changed = true;
-  }
+  if (removeSkillDir(skillDir())) changed = true;
   return { changed };
+}
+
+function inspect() {
+  const detected = existsSync(cursorDir());
+  const path = cursorHooksPath();
+  const skill = existsSync(join(skillDir(), "SKILL.md"));
+  if (!existsSync(path)) return { detected, status: "not_installed", path, skill };
+  try {
+    const { data } = readHooksFile();
+    const cmds = [];
+    if (data.hooks) {
+      for (const arr of Object.values(data.hooks)) {
+        if (!Array.isArray(arr)) continue;
+        for (const h of arr) if (isOurs(h)) cmds.push(h.command);
+      }
+    }
+    return { detected, path, skill, ...inspectHookCommands(cmds) };
+  } catch {
+    return { detected, status: "parse_error", path, skill };
+  }
 }
 
 export default {
@@ -182,4 +157,5 @@ export default {
   normalizeEvent,
   install,
   uninstall,
+  inspect,
 };

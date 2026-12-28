@@ -1,16 +1,16 @@
 import { join, resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, chmodSync, unlinkSync } from "node:fs";
 import { git, isRepo, fastHead } from "../core/git.mjs";
 import { repoRoot } from "../core/paths.mjs";
 import { clean } from "../core/sanitize.mjs";
+import { hookCommand } from "./bin.mjs";
+import { inspectHookCommands } from "./_shared.mjs";
 
 const NAME = "generic-git";
-const BIN = fileURLToPath(new URL("../../bin/staffcheck.mjs", import.meta.url)).replace(/\\/g, "/");
 const START = "# >>> staffcheck >>>";
 const END = "# <<< staffcheck <<<";
 const BLOCK_RE = /# >>> staffcheck >>>[\s\S]*?# <<< staffcheck <<<\n?/;
-const block = () => `${START}\nnode "${BIN}" log --adapter ${NAME} --event commit >/dev/null 2>&1 || true\n${END}\n`;
+const block = () => `${START}\n${hookCommand(NAME, "commit")} >/dev/null 2>&1 || true\n${END}\n`;
 
 function hookFile(cwd) {
   const root = repoRoot(cwd);
@@ -67,4 +67,16 @@ function uninstall({ cwd = process.cwd() } = {}) {
   return { changed: true };
 }
 
-export default { name: NAME, detect: () => true, normalizeEvent, install, uninstall };
+function inspect({ cwd = process.cwd() } = {}) {
+  if (!isRepo(cwd)) return { detected: true, status: "no_repo" };
+  if (hooksPathSet(cwd)) return { detected: true, status: "skipped_hookspath" };
+  const path = hookFile(cwd);
+  if (!path || !existsSync(path)) return { detected: true, status: "not_installed", path };
+  const text = readFileSync(path, "utf8");
+  const m = text.match(BLOCK_RE);
+  if (!m) return { detected: true, status: "not_installed", path };
+  const cmdLine = m[0].split("\n").find((l) => l.trim().startsWith("node ")) ?? "";
+  return { detected: true, path, ...inspectHookCommands(cmdLine ? [cmdLine.trim()] : []) };
+}
+
+export default { name: NAME, detect: () => true, normalizeEvent, install, uninstall, inspect };

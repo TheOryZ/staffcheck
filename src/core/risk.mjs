@@ -1,19 +1,61 @@
 import { isEnvPath } from "./sanitize.mjs";
 
-const CATEGORIES = [
-  { name: "security", base: 50, words: ["auth", "token", "jwt", "hmac", "cors", "secret", "permission", "sql", "FixedTimeEquals", "sanitize", "password", "csrf", "crypto"] },
-  { name: "data", base: 40, words: ["migration", "schema", "index", "transaction", "cache", "redis", "lock"] },
-  { name: "resilience", base: 30, words: ["catch", "except", "retry", "polly", "timeout", "fallback", "ConcurrentDictionary", "rate", "semaphore", "dead-letter", "mutex"] },
-];
-const DEPENDENCY_FILE = /(^|\/)(package\.json|pyproject\.toml|go\.mod|Cargo\.toml|Dockerfile|[^/]+\.csproj)$/i;
-const LOCKFILES = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/;
-
 // Words that are prefixes of unrelated common words get a negative lookahead.
-const NOT_FOLLOWED_BY = { auth: "or", lock: "ale" };
+const NOT_FOLLOWED_BY = { auth: "or", lock: "ale|file" };
+
+const wordRe = (w) =>
+  new RegExp(
+    `(?<![A-Za-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${NOT_FOLLOWED_BY[w] ? `(?!${NOT_FOLLOWED_BY[w]})` : ""}`,
+    "i",
+  );
+
+const CATEGORIES = [
+  {
+    name: "security",
+    base: 50,
+    matchers: ["auth", "oauth", "token", "jwt", "hmac", "cors", "secret", "permission", "sql", "FixedTimeEquals", "sanitize", "password", "csrf", "crypto"],
+  },
+  {
+    name: "data",
+    base: 40,
+    matchers: [
+      "migration",
+      "schema",
+      ["index", /(?:@@?index\b|\b(?:create\s+(?:unique\s+)?index|drop\s+index|add\s+index|add_index|createIndex|ensureIndex|db_index|HasIndex)\b)/i],
+      "transaction",
+      "cache",
+      "redis",
+      "lock",
+    ],
+  },
+  {
+    name: "resilience",
+    base: 30,
+    matchers: [
+      "catch",
+      "except",
+      "retry",
+      "polly",
+      "timeout",
+      "fallback",
+      "ConcurrentDictionary",
+      ["rate-limit", /\b(?:rate[_-]?limit|throttle|backoff|circuit[_-]?breaker)/i],
+      "semaphore",
+      "dead-letter",
+      "mutex",
+    ],
+  },
+];
+
+export const DEPENDENCY_FILE =
+  /(^|\/)(package\.json|pyproject\.toml|requirements[^/]*\.txt|go\.mod|Cargo\.toml|Gemfile|composer\.json|pom\.xml|build\.gradle(\.kts)?|Dockerfile(\.[^/]+)?|(docker-)?compose\.ya?ml|[^/]+\.csproj|[^/]+\.tf)$|(^|\/)\.github\/workflows\/[^/]+\.ya?ml$/i;
+
+const LOCKFILES =
+  /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|Cargo\.lock|poetry\.lock|uv\.lock|Pipfile\.lock|go\.sum|Gemfile\.lock|composer\.lock|packages\.lock\.json|Podfile\.lock|flake\.lock)$/;
 
 const compiled = CATEGORIES.map((c) => ({
   ...c,
-  res: c.words.map((w) => [w, new RegExp(`(?<![A-Za-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${NOT_FOLLOWED_BY[w] ? `(?!${NOT_FOLLOWED_BY[w]})` : ""}`, "i")]),
+  res: c.matchers.map((m) => (Array.isArray(m) ? m : [m, wordRe(m)])),
 }));
 
 export function changedLines(patch) {

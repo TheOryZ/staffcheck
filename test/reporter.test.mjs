@@ -3,15 +3,38 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { validateCheckin, renderHtml, findBrowser, exportPdf } from "../src/core/reporter.mjs";
+import { validateCheckin, computeCoverage, renderHtml, findBrowser, exportPdf } from "../src/core/reporter.mjs";
 import { SAMPLE } from "./sample-checkin.mjs";
 
 test("validateCheckin accepts the sample and rejects broken input", () => {
   assert.deepEqual(validateCheckin(SAMPLE), { ok: true, errors: [] });
+  assert.deepEqual(validateCheckin({ ...SAMPLE, coverage: undefined }), { ok: true, errors: [] });
   assert.equal(validateCheckin(null).ok, false);
   assert.ok(validateCheckin({ ...SAMPLE, meta: undefined }).errors.includes("meta"));
   assert.ok(validateCheckin({ ...SAMPLE, silent_reviews: "x" }).errors.includes("silent_reviews"));
-  assert.ok(validateCheckin({ ...SAMPLE, coverage: {} }).errors.includes("coverage"));
+  assert.ok(validateCheckin({ ...SAMPLE, coverage: "bad" }).errors.includes("coverage"));
+  assert.ok(validateCheckin({ ...SAMPLE, coverage: { total_candidates: -1 } }).errors.includes("coverage"));
+});
+test("validateCheckin enforces nested fields and enum values", () => {
+  const badDec = { ...SAMPLE, decisions: [{ id: "h1", title: "Cache", verdict: "approved" }] };
+  assert.ok(validateCheckin(badDec).errors.includes("decisions[0].verdict"));
+  const badSilent = { ...SAMPLE, silent_reviews: [{ id: "s1", title: "Timeout", file: "a.js", line: 7, risk: "critical", verdict: "approved" }] };
+  const sErrs = validateCheckin(badSilent).errors;
+  assert.ok(sErrs.includes("silent_reviews[0].risk"));
+  assert.ok(sErrs.includes("silent_reviews[0].verdict"));
+  const badExcl = { ...SAMPLE, excluded: [{ reason: "mystery", count: -2 }] };
+  const eErrs = validateCheckin(badExcl).errors;
+  assert.ok(eErrs.includes("excluded[0].reason"));
+  assert.ok(eErrs.includes("excluded[0].count"));
+});
+test("computeCoverage derives counts and percentages deterministically from verdicts", () => {
+  // SAMPLE: 1 understood + 1 clarified decision, 1 approve + 1 revise silent review -> 1/4 (25%) -> 3/4 (75%).
+  assert.deepEqual(computeCoverage(SAMPLE), { beforeCount: 1, afterCount: 3, reviewed: 4, total: 4, before: 25, after: 75 });
+  // When more candidates existed in collect than were reviewed in the 3-minute cap, total_candidates is the denominator.
+  const partial = computeCoverage({ ...SAMPLE, coverage: { total_candidates: 8 } });
+  assert.deepEqual(partial, { beforeCount: 1, afterCount: 3, reviewed: 4, total: 8, before: 13, after: 38 });
+  // Empty check-in does not divide by zero.
+  assert.deepEqual(computeCoverage({ decisions: [], silent_reviews: [] }), { beforeCount: 0, afterCount: 0, reviewed: 0, total: 0, before: 100, after: 100 });
 });
 test("renderHtml is standalone, A4, print-ready, escaped and localized", () => {
   const html = renderHtml(SAMPLE, "en");
@@ -22,7 +45,9 @@ test("renderHtml is standalone, A4, print-ready, escaped and localized", () => {
   assert.ok(!/<link[^>]+href=/i.test(html));
   assert.match(html, /Engineering Ownership Brief/);
   assert.match(html, /&lt;script&gt;/);
-  assert.match(html, /91%/);
+  assert.match(html, /75%/);
+  assert.match(html, /1\/4 \(25%\)/);
+  assert.match(html, /3\/4 \(75%\)/);
   assert.match(renderHtml(SAMPLE, "tr"), /Mühendislik Sahiplik Özeti/);
 });
 test("no browser: findBrowser null and exportPdf falls back to HTML with a hint", () => {

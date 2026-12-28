@@ -137,6 +137,17 @@ test("export html defaults into the project dir, not cwd (review #12)", () => {
   assert.ok(!existsSync(join(r.dir, "staffcheck-brief.html")));
 });
 
+test("install refuses ephemeral npx/dlx cache paths so hooks never silently break", () => {
+  makeTempHome();
+  const r = makeTempRepo();
+  for (const badBin of ["/home/u/.npm/_npx/abc123/node_modules/staffcheck/bin/staffcheck.mjs", "C:\\Users\\u\\AppData\\Local\\pnpm\\dlx\\xyz\\bin\\staffcheck.mjs"]) {
+    const res = runCli(["install", "--agent", "claude-code"], { cwd: r.dir, env: { STAFFCHECK_BIN: badBin } });
+    assert.equal(res.code, 1, badBin);
+    assert.match(res.stderr, /npm install -g staffcheck/);
+    assert.ok(!existsSync(join(process.env.STAFFCHECK_CLAUDE_HOME, ".claude", "settings.json")));
+  }
+});
+
 test("export html/pdf without --out hints how to put it in the repo", () => {
   makeTempHome();
   const r = makeTempRepo();

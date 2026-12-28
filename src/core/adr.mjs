@@ -2,22 +2,27 @@ import { join } from "node:path";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { t } from "../i18n/index.mjs";
 import { repoRoot } from "./paths.mjs";
+import { computeCoverage } from "./reporter.mjs";
 
-const loc = (r) => `${r.file}:${r.line}`;
-const ctx = (result) => ({
-  repo: result.meta.repo, branch: result.meta.branch, from: result.meta.from_sha, to: result.meta.to_sha,
-  before: result.coverage.before, after: result.coverage.after,
-});
+const loc = (r) => (r.file ? `${r.file}${r.line !== undefined && r.line !== "" ? `:${r.line}` : ""}` : "");
+const ctx = (result) => {
+  const cov = computeCoverage(result);
+  return {
+    repo: result.meta.repo, branch: result.meta.branch, from: result.meta.from_sha, to: result.meta.to_sha,
+    before: cov.before, after: cov.after, beforeCount: cov.beforeCount, afterCount: cov.afterCount, total: cov.total,
+  };
+};
 
 export function renderMarkdown(result, lang) {
   const L = (k, v) => t(k, v, lang);
-  const out = [`## ${L("report.title")}`, "", `**${result.meta.repo}** · \`${result.meta.branch}\` · ${result.meta.date ?? ""}`, "", L("md.coverage", result.coverage), ""];
+  const cov = computeCoverage(result);
+  const out = [`## ${L("report.title")}`, "", `**${result.meta.repo}** · \`${result.meta.branch}\` · ${result.meta.date ?? ""}`, "", L("md.coverage", cov), ""];
   out.push(`### ${L("report.table_a")}`, "");
   out.push(...(result.decisions.length ? result.decisions.map((d) => `- **${d.title}**: ${L(`report.verdict.${d.verdict}`)}${d.rationale ? ` — ${d.rationale}` : ""}`) : [`- ${L("report.none")}`]), "");
   out.push(`### ${L("report.table_b")}`, "");
   out.push(...(result.silent_reviews.length ? result.silent_reviews.map((s) => `- **${s.title}** (\`${loc(s)}\`, ${L(`report.risk.${s.risk}`)}): ${L(`report.verdict.${s.verdict}`)}${s.note ? ` — ${s.note}` : ""}`) : [`- ${L("report.none")}`]), "");
   out.push(`### ${L("report.kpi.blockers")}`, "");
-  out.push(...(result.blockers?.length ? result.blockers.map((b) => `- \`${loc(b)}\`: ${b.summary}`) : [`- ${L("report.none")}`]), "");
+  out.push(...(result.blockers?.length ? result.blockers.map((b) => `- ${loc(b) ? `\`${loc(b)}\`: ` : ""}${b.summary}`) : [`- ${L("report.none")}`]), "");
   return out.join("\n");
 }
 
@@ -30,7 +35,7 @@ export function renderAdr(result, lang, { number, slug }) {
     ...result.silent_reviews.filter((s) => s.verdict !== "revise").map((s) => `- **${s.title}** (\`${loc(s)}\`)`),
   ];
   const consequences = result.silent_reviews.filter((s) => s.verdict === "revise").map((s) => `- \`${loc(s)}\` (${L(`report.risk.${s.risk}`)}): ${s.title}${s.note ? ` — ${s.note}` : ""}`);
-  const follow = (result.blockers ?? []).map((b) => `- [ ] \`${loc(b)}\`: ${b.summary}`);
+  const follow = (result.blockers ?? []).map((b) => `- [ ] ${loc(b) ? `\`${loc(b)}\`: ` : ""}${b.summary}`);
   const none = [`- ${L("report.none")}`];
   return [
     `# ADR-${num}: ${title}`, "",

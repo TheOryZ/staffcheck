@@ -1,5 +1,5 @@
 import { writeFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { projectDir } from "../core/paths.mjs";
 import { renderAdr, renderMarkdown, writeAdr } from "../core/adr.mjs";
 import { exportPdf, renderHtml, validateCheckin } from "../core/reporter.mjs";
@@ -28,9 +28,10 @@ export default async function exportCmd(args, io) {
   const lang = langOf(args, result.meta.lang === "tr" ? "tr" : result.meta.lang === "en" ? "en" : undefined);
   const format = typeof f.format === "string" ? f.format : "md";
   const out = typeof f.out === "string" ? f.out : null;
+  const target = typeof f.repo === "string" ? resolve(f.repo) : process.cwd();
   // Generated artefacts default to the project state dir, never the work tree.
   const defaultOut = (name) => {
-    const base = projectDir(process.cwd());
+    const base = projectDir(target);
     if (!base) return name;
     const dir = join(base, "reports");
     mkdirSync(dir, { recursive: true });
@@ -60,7 +61,7 @@ export default async function exportCmd(args, io) {
       return 0;
     }
     case "adr": {
-      const p = writeAdr(process.cwd(), result, lang, typeof f.slug === "string" ? f.slug : undefined);
+      const p = writeAdr(target, result, lang, typeof f.slug === "string" ? f.slug : undefined);
       wrote(p);
       return 0;
     }

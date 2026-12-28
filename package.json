@@ -4,8 +4,42 @@
   "description": "Agent-agnostic Staff Engineer check-in CLI that fights comprehension debt in AI-assisted coding",
   "type": "module",
   "license": "MIT",
-  "bin": { "staffcheck": "./bin/staffcheck.mjs" },
-  "engines": { "node": ">=20" },
-  "scripts": { "test": "node --test" },
-  "repository": { "type": "git", "url": "git+https://github.com/TheOryZ/staffcheck.git" }
+  "author": "Kadir Turan",
+  "bin": {
+    "staffcheck": "./bin/staffcheck.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "README.tr.md",
+    "LICENSE",
+    "SECURITY.md"
+  ],
+  "keywords": [
+    "cli",
+    "ai",
+    "claude-code",
+    "cursor",
+    "antigravity",
+    "code-review",
+    "adr",
+    "comprehension-debt",
+    "staff-engineer",
+    "developer-tools"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "homepage": "https://github.com/TheOryZ/staffcheck#readme",
+  "bugs": {
+    "url": "https://github.com/TheOryZ/staffcheck/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TheOryZ/staffcheck.git"
+  }
 }

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { makeTempHome, runCli } from "./helpers.mjs";
 import { projectDir } from "../src/core/paths.mjs";
+import { SAMPLE } from "./sample-checkin.mjs";
 
 // A parent directory (not a repo) holding several repos, like source/repos.
 function makeParent(names) {
@@ -167,4 +168,33 @@ test("a file reached through a symlinked path is still stored repo-relative (mac
   symlinkSync(repos.repoA, link, "junction");
   runCli(["log", "--adapter", "claude-code", "--event", "tool-use"], { cwd: link, stdin: JSON.stringify({ session_id: "L", cwd: link, tool_name: "Write", tool_input: { file_path: join(link, "src", "a.js") } }) });
   assert.equal(eventsOf(repos.repoA).filter((e) => e.type === "file_touch")[0]?.data.path, "src/a.js");
+});
+
+test("mark-done and export support --repo from a parent folder, and collect hints nested repos", () => {
+  makeTempHome();
+  const { parent, repos } = makeParent(["repoA"]);
+  const nested = join(parent, "group", "deep", "repoNested");
+  mkdirSync(nested, { recursive: true });
+  execFileSync("git", ["init", "-q", "-b", "main", nested]);
+  execFileSync("git", ["-C", nested, "config", "user.email", "t@example.com"]);
+  execFileSync("git", ["-C", nested, "config", "user.name", "T"]);
+  execFileSync("git", ["-C", nested, "config", "commit.gpgsign", "false"]);
+  writeFileSync(join(nested, "a.js"), "export const x = 1;\n");
+  execFileSync("git", ["-C", nested, "add", "-A"]);
+  execFileSync("git", ["-C", nested, "commit", "-q", "-m", "init"]);
+
+  assert.equal(runCli(["init", "--root", parent], { cwd: parent }).code, 0);
+  const hint = runCli(["collect"], { cwd: parent });
+  assert.match(hint.stderr, /repoNested/);
+
+  assert.equal(runCli(["mark-done", "--repo", repos.repoA], { cwd: parent }).code, 0);
+  const st = JSON.parse(readFileSync(join(projectDir(repos.repoA), "state.json"), "utf8"));
+  assert.ok(st.branches.main.last_checkin_sha);
+
+  const input = join(parent, "checkin.json");
+  writeFileSync(input, JSON.stringify(SAMPLE));
+  assert.equal(runCli(["export", "--format", "adr", "--input", input, "--repo", repos.repoA], { cwd: parent }).code, 0);
+  assert.ok(existsSync(join(repos.repoA, "docs", "adr", "0001-feat-webhook-order-sync.md")));
+  assert.equal(runCli(["export", "--format", "html", "--input", input, "--repo", repos.repoA], { cwd: parent }).code, 0);
+  assert.ok(existsSync(join(projectDir(repos.repoA), "reports", "staffcheck-brief.html")));
 });

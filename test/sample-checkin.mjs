@@ -9,7 +9,7 @@ export const SAMPLE = {
     { id: "s1", title: "In-memory cache for orders", file: "src/orders.js", line: 42, category: "data", risk: "high", verdict: "revise", note: "Unbounded growth <script>alert(1)</script>" },
     { id: "s2", title: "Hardcoded 30s timeout", file: "src/http.js", line: 7, category: "resilience", risk: "medium", verdict: "approve", note: "" },
   ],
-  coverage: { before: 62, after: 91 },
+  coverage: { total_candidates: 4 },
   blockers: [{ id: "s1", summary: "Cache is unbounded", file: "src/orders.js", line: 42 }],
   excluded: [{ reason: "lockfile", count: 1, paths: ["package-lock.json"] }],
 };

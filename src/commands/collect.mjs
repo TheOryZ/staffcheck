@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { collect } from "../core/collector.mjs";
-import { childRepos, repoRoot } from "../core/paths.mjs";
+import { reposUnder, repoRoot } from "../core/paths.mjs";
 import { isTracking } from "../core/state.mjs";
 import { pruneSessions } from "../core/telemetry.mjs";
 import { t } from "../i18n/index.mjs";
@@ -16,7 +16,7 @@ export default async function collectCmd(args, io) {
   const target = typeof f.repo === "string" ? resolve(f.repo) : process.cwd();
   if (!repoRoot(target)) {
     // Opened in a parent folder: say which tracked repos are below instead of returning silence.
-    const tracked = childRepos(target).filter((d) => isTracking(d));
+    const tracked = reposUnder(target).filter((d) => isTracking(d));
     if (tracked.length) io.err(t("collect.not_a_repo", { repos: tracked.join(", ") }, lang) + "\n");
   }
   pruneSessions();

@@ -6,7 +6,7 @@ import { buildStaffPrompt } from "../src/prompts/staff-engineer.mjs";
 for (const lang of ["en", "tr"]) {
   test(`staff prompt (${lang}) carries the required rules`, () => {
     const p = buildStaffPrompt(lang, { format: "skill" });
-    for (const needle of ["staffcheck collect", "mark-done", "[Approve]", "[Revise]", "[Explain]", "D)", "needs_priming", "export", "4"]) assert.ok(p.includes(needle), needle);
+    for (const needle of ["staffcheck collect", "mark-done", "[Approve]", "[Revise]", "[Explain]", "D)", "needs_priming", "export", "4", "total_candidates", "understood|clarified", "approve|revise|explain", "high|medium|low"]) assert.ok(p.includes(needle), needle);
     assert.ok(p.startsWith("---\nname: staffcheck"));
     // The persona line may *quote* exam phrases as forbidden; nothing else may use them.
     const rest = p.split("\n").filter((l) => !l.startsWith(t("prompt.persona", {}, lang))).join("\n");

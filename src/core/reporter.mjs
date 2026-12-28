@@ -7,19 +7,71 @@ import { t } from "../i18n/index.mjs";
 
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+export const DECISION_VERDICTS = ["understood", "clarified"];
+export const SILENT_VERDICTS = ["approve", "revise", "explain"];
+export const RISK_LEVELS = ["high", "medium", "low"];
+export const EXCLUDED_REASONS = ["env_file", "lockfile", "documentation", "generated", "minified", "binary", "whitespace_only"];
+
+const nonEmpty = (v) => typeof v === "string" && v.trim().length > 0;
+const validLine = (v) => (typeof v === "number" && Number.isFinite(v)) || nonEmpty(v);
+
+export function computeCoverage(result) {
+  const decisions = Array.isArray(result?.decisions) ? result.decisions : [];
+  const silent = Array.isArray(result?.silent_reviews) ? result.silent_reviews : [];
+  const reviewed = decisions.length + silent.length;
+  const total = Math.max(reviewed, Number.isInteger(result?.coverage?.total_candidates) ? result.coverage.total_candidates : 0);
+  const beforeCount = decisions.filter((d) => d.verdict === "understood").length;
+  const afterCount = decisions.length + silent.filter((s) => s.verdict !== "revise").length;
+  const pct = (n) => (total === 0 ? 100 : Math.round((n / total) * 100));
+  return { beforeCount, afterCount, reviewed, total, before: pct(beforeCount), after: pct(afterCount) };
+}
+
 export function validateCheckin(obj) {
   const errors = [];
   const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
   if (!isObj(obj)) return { ok: false, errors: ["root"] };
-  if (!isObj(obj.meta) || !obj.meta.repo || !obj.meta.branch) errors.push("meta");
+  if (!isObj(obj.meta) || !nonEmpty(obj.meta.repo) || !nonEmpty(obj.meta.branch)) errors.push("meta");
   if (!Array.isArray(obj.decisions)) errors.push("decisions");
   if (!Array.isArray(obj.silent_reviews)) errors.push("silent_reviews");
-  if (!isObj(obj.coverage) || typeof obj.coverage.before !== "number" || typeof obj.coverage.after !== "number") errors.push("coverage");
+  if (obj.coverage !== undefined) {
+    const c = obj.coverage;
+    const okTotal = c?.total_candidates === undefined || (Number.isInteger(c.total_candidates) && c.total_candidates >= 0);
+    const okBefore = c?.before === undefined || (typeof c.before === "number" && Number.isFinite(c.before) && c.before >= 0 && c.before <= 100);
+    const okAfter = c?.after === undefined || (typeof c.after === "number" && Number.isFinite(c.after) && c.after >= 0 && c.after <= 100);
+    if (!isObj(c) || !okTotal || !okBefore || !okAfter) errors.push("coverage");
+  }
   if (obj.blockers !== undefined && !Array.isArray(obj.blockers)) errors.push("blockers");
   if (obj.excluded !== undefined && !Array.isArray(obj.excluded)) errors.push("excluded");
-  for (const key of ["decisions", "silent_reviews", "blockers", "excluded"]) {
-    if (!Array.isArray(obj[key])) continue;
-    obj[key].forEach((el, i) => { if (!isObj(el)) errors.push(`${key}[${i}]`); });
+
+  if (Array.isArray(obj.decisions)) {
+    obj.decisions.forEach((d, i) => {
+      if (!isObj(d)) { errors.push(`decisions[${i}]`); return; }
+      if (!nonEmpty(d.title)) errors.push(`decisions[${i}].title`);
+      if (!DECISION_VERDICTS.includes(d.verdict)) errors.push(`decisions[${i}].verdict`);
+    });
+  }
+  if (Array.isArray(obj.silent_reviews)) {
+    obj.silent_reviews.forEach((s, i) => {
+      if (!isObj(s)) { errors.push(`silent_reviews[${i}]`); return; }
+      if (!nonEmpty(s.title)) errors.push(`silent_reviews[${i}].title`);
+      if (!nonEmpty(s.file)) errors.push(`silent_reviews[${i}].file`);
+      if (!validLine(s.line)) errors.push(`silent_reviews[${i}].line`);
+      if (!RISK_LEVELS.includes(s.risk)) errors.push(`silent_reviews[${i}].risk`);
+      if (!SILENT_VERDICTS.includes(s.verdict)) errors.push(`silent_reviews[${i}].verdict`);
+    });
+  }
+  if (Array.isArray(obj.blockers)) {
+    obj.blockers.forEach((b, i) => {
+      if (!isObj(b)) { errors.push(`blockers[${i}]`); return; }
+      if (!nonEmpty(b.summary)) errors.push(`blockers[${i}].summary`);
+    });
+  }
+  if (Array.isArray(obj.excluded)) {
+    obj.excluded.forEach((e, i) => {
+      if (!isObj(e)) { errors.push(`excluded[${i}]`); return; }
+      if (!EXCLUDED_REASONS.includes(e.reason)) errors.push(`excluded[${i}].reason`);
+      if (typeof e.count !== "number" || !Number.isFinite(e.count) || e.count < 0) errors.push(`excluded[${i}].count`);
+    });
   }
   return { ok: errors.length === 0, errors };
 }
@@ -47,9 +99,9 @@ table{width:100%;border-collapse:collapse;font-size:9pt}th,td{text-align:left;pa
 export function renderHtml(result, lang = "en") {
   const L = (k, v) => t(k, v, lang);
   const badge = (r) => `<span class="badge ${esc(r)}">${esc(L(`report.risk.${r}`))}</span>`;
-  const loc = (x) => `<code>${esc(x.file)}:${esc(x.line)}</code>`;
+  const loc = (x) => (x.file ? `<code>${esc(x.file)}${x.line !== undefined && x.line !== "" ? ":" + esc(x.line) : ""}</code>` : "");
   const none = `<p>${esc(L("report.none"))}</p>`;
-  const { before, after } = result.coverage;
+  const cov = computeCoverage(result);
   const flagged = result.silent_reviews.filter((s) => s.verdict === "revise" || (result.blockers ?? []).some((b) => b.id === s.id));
   const rowsA = result.decisions.map((d) => `<tr><td>${esc(d.title)}</td><td>${esc(L(`report.verdict.${d.verdict}`))}</td><td>${esc(d.rationale)}</td></tr>`).join("");
   const rowsB = result.silent_reviews.map((s) => `<tr><td>${esc(s.title)}</td><td>${loc(s)}</td><td>${badge(s.risk)}</td><td>${esc(L(`report.verdict.${s.verdict}`))}</td></tr>`).join("");
@@ -66,10 +118,10 @@ export function renderHtml(result, lang = "en") {
 <div class="kpi"><div class="n">${result.decisions.length}</div><div class="l">${esc(L("report.kpi.decisions"))}</div></div>
 <div class="kpi"><div class="n">${result.silent_reviews.length}</div><div class="l">${esc(L("report.kpi.silent"))}</div></div>
 <div class="kpi"><div class="n">${(result.blockers ?? []).length}</div><div class="l">${esc(L("report.kpi.blockers"))}</div></div>
-<div class="kpi"><div class="n">${esc(after)}%</div><div class="l">${esc(L("report.kpi.coverage"))}</div></div>
+<div class="kpi"><div class="n">${cov.after}%</div><div class="l">${esc(L("report.kpi.coverage"))} (${cov.afterCount}/${cov.total})</div></div>
 </div>
-<div class="bar"><i class="a" style="width:${Math.max(0, Math.min(100, after))}%"></i><i class="b" style="width:${Math.max(0, Math.min(100, before))}%"></i></div>
-<div class="barlabels"><span>${esc(L("report.coverage_before"))} ${esc(before)}%</span><span>${esc(L("report.coverage_after"))} ${esc(after)}%</span></div>
+<div class="bar"><i class="a" style="width:${Math.max(0, Math.min(100, cov.after))}%"></i><i class="b" style="width:${Math.max(0, Math.min(100, cov.before))}%"></i></div>
+<div class="barlabels"><span>${esc(L("report.coverage_before"))} ${cov.beforeCount}/${cov.total} (${cov.before}%)</span><span>${esc(L("report.coverage_after"))} ${cov.afterCount}/${cov.total} (${cov.after}%)</span></div>
 <h2>${esc(L("report.table_a"))}</h2>
 ${rowsA ? `<table><tr><th>${esc(L("report.col.decision"))}</th><th>${esc(L("report.col.verdict"))}</th><th>${esc(L("report.col.rationale"))}</th></tr>${rowsA}</table>` : none}
 <h2>${esc(L("report.table_b"))}</h2>

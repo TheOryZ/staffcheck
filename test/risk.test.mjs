@@ -51,3 +51,22 @@ test("documentation files are excluded from triage", () => {
   assert.equal(isExcluded("requirements.txt", "+x", false, null), null);
   assert.equal(isExcluded("src/auth.js", "+x", false, null), null);
 });
+
+test("expanded lockfiles and infra/dependency files are recognised", () => {
+  for (const f of ["Cargo.lock", "poetry.lock", "uv.lock", "go.sum", "Gemfile.lock", "composer.lock", "bun.lock", "bun.lockb", "packages.lock.json", "flake.lock"]) {
+    assert.equal(isExcluded(f, "+x", false, null), "lockfile", f);
+  }
+  for (const f of ["requirements.txt", "docker-compose.yml", ".github/workflows/ci.yml", "infra/main.tf", "pom.xml", "build.gradle.kts", "Dockerfile.prod"]) {
+    assert.equal(scoreHunk(f, p("foo = bar")).category, "dependency", f);
+  }
+});
+
+test("common non-risk uses of index and rate do not false-positive", () => {
+  assert.equal(scoreHunk("src/app.js", p('import x from "./index.js";', "for (let index = 0; index < arr.length; index++) {}")).category, "business");
+  assert.equal(scoreHunk("src/ui.css", p("z-index: 10;")).category, "business");
+  assert.equal(scoreHunk("src/billing.js", p("const tax_rate = 0.2;", "const frameRate = 60;")).category, "business");
+  assert.equal(scoreHunk("db/m.sql", p("CREATE UNIQUE INDEX idx_email ON users(email);")).category, "data");
+  assert.equal(scoreHunk("prisma/schema.prisma", p("@@index([userId])")).category, "data");
+  assert.equal(scoreHunk("src/http.js", p("const limiter = rateLimit({ max: 100 });")).category, "resilience");
+  assert.equal(scoreHunk("src/oauth.js", p("const client = new OAuthClient();")).category, "security");
+});

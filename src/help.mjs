@@ -8,10 +8,11 @@ export const COMMAND_USAGE = {
   init: [["staffcheck init", "init.here"], ["staffcheck init --root [dir]", "init.root"], ["staffcheck init --recursive", "init.recursive"]],
   disable: [["staffcheck disable", "disable.here"], ["staffcheck disable --root [dir]", "disable.root"]],
   status: ["staffcheck status"],
+  doctor: ["staffcheck doctor [--repo <path>] [--lang en|tr]"],
   log: [["staffcheck log --adapter <name> --event <event>", "log.hooks"]],
   collect: ["staffcheck collect [--pr | --branch | --weekly | --since <date|7d|sha>] [--repo <path>] [--lang en|tr]"],
-  "mark-done": ["staffcheck mark-done [--sha <sha>]"],
-  export: ["staffcheck export --format md|html|pdf|adr --input <file.json> [--out <path>] [--lang en|tr]"],
+  "mark-done": ["staffcheck mark-done [--sha <sha>] [--repo <path>]"],
+  export: ["staffcheck export --format md|html|pdf|adr --input <file.json> [--out <path>] [--repo <path>] [--lang en|tr]"],
 };
 
 export function generalHelp(names, lang, version) {

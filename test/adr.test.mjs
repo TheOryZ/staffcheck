@@ -27,5 +27,5 @@ test("renderMarkdown lists decisions, reviews and blockers", () => {
   const md = renderMarkdown(SAMPLE, "en");
   assert.match(md, /Cache strategy/);
   assert.match(md, /src\/orders\.js:42/);
-  assert.match(md, /62%.*91%|62.*91/);
+  assert.match(md, /1\/4 \(25%\).*3\/4 \(75%\)/);
 });

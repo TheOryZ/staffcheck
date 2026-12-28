@@ -1,14 +1,14 @@
 import { homedir } from "node:os";
-import { join, dirname, relative, isAbsolute } from "node:path";
-import { fileURLToPath } from "node:url";
-import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, rmSync, renameSync, openSync, readSync, closeSync } from "node:fs";
+import { join, isAbsolute } from "node:path";
+import { existsSync, openSync, readSync, closeSync } from "node:fs";
 import { fastHead } from "../core/git.mjs";
-import { realPathLoose, repoRoot, repoRootOfPath } from "../core/paths.mjs";
+import { repoRootOfPath } from "../core/paths.mjs";
+import { DEPENDENCY_FILE } from "../core/risk.mjs";
 import { clean, isEnvPath } from "../core/sanitize.mjs";
-import { buildStaffPrompt } from "../prompts/staff-engineer.mjs";
+import { hookCommand } from "./bin.mjs";
+import { SettingsUnparseable, readJsonObject, writeJsonWithBackup, relPath, writeSkillFile, removeSkillDir, inspectHookCommands } from "./_shared.mjs";
 
 const NAME = "claude-code";
-const BIN = fileURLToPath(new URL("../../bin/staffcheck.mjs", import.meta.url)).replace(/\\/g, "/");
 const MARK = `log --adapter ${NAME}`;
 const POST_MATCHER = "AskUserQuestion|ExitPlanMode|Write|Edit|MultiEdit";
 const HOOKS = [
@@ -17,66 +17,25 @@ const HOOKS = [
   ["PreCompact", undefined, "pre-compact"],
   ["SessionEnd", undefined, "session-end"],
 ];
-const DEP_FILES = /(^|\/)(package\.json|pyproject\.toml|go\.mod|Cargo\.toml|Dockerfile|[^/]+\.csproj)$/i;
 
 const claudeDir = () => join(process.env.STAFFCHECK_CLAUDE_HOME || homedir(), ".claude");
 export const claudeSettingsPath = () => join(claudeDir(), "settings.json");
 const skillDir = () => join(claudeDir(), "skills", "staffcheck");
-const commandFor = (event) => `node "${BIN}" ${MARK} --event ${event}`;
+const commandFor = (event) => hookCommand(NAME, event);
 const isOurs = (h) => typeof h?.command === "string" && h.command.includes(MARK);
 
-class SettingsUnparseable extends Error {
-  constructor(path) {
-    super(`Cannot parse ${path}; refusing to modify it.`);
-    this.name = "SettingsUnparseable";
-  }
-}
+const fmtAnswer = (v) => (Array.isArray(v) ? v.join(", ") : String(v ?? ""));
 
-function readSettings() {
-  const p = claudeSettingsPath();
-  if (!existsSync(p)) return { exists: false, data: {} };
-  try {
-    const raw = readFileSync(p, "utf8").replace(/^﻿/, "");
-    if (!raw.trim()) return { exists: true, data: {} };
-    const data = JSON.parse(raw);
-    if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("not an object");
-    return { exists: true, data };
-  } catch {
-    throw new SettingsUnparseable(p);
-  }
-}
-
-function writeSettings(data, existed) {
-  const p = claudeSettingsPath();
-  mkdirSync(dirname(p), { recursive: true });
-  if (existed) {
-    const bak = p + ".staffcheck.bak";
-    if (!existsSync(bak)) copyFileSync(p, bak);
-  }
-  const tmp = `${p}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n");
-  renameSync(tmp, p);
-}
-
-function relPath(file, cwd) {
-  const root = repoRoot(cwd) ?? cwd;
-  let p = String(file);
-  if (isAbsolute(p)) {
-    // repoRoot() is symlink-resolved (macOS /var -> /private/var), so resolve the file the same way.
-    const r = relative(root, realPathLoose(p));
-    if (r && !r.startsWith("..") && !isAbsolute(r)) p = r;
-  }
-  return p.replace(/\\/g, "/");
-}
-
-function firstAnswer(resp) {
-  if (typeof resp === "string") return resp;
+function answerFor(resp, question, index) {
+  if (typeof resp === "string") return index === 0 ? resp : "";
   const a = resp?.answers;
+  if (Array.isArray(a)) return a[index] !== undefined ? fmtAnswer(a[index]) : "";
   if (a && typeof a === "object") {
-    const v = Object.values(a)[0];
-    return Array.isArray(v) ? v.join(", ") : String(v ?? "");
+    if (question && Object.prototype.hasOwnProperty.call(a, question)) return fmtAnswer(a[question]);
+    const vals = Object.values(a);
+    return index < vals.length ? fmtAnswer(vals[index]) : "";
   }
-  return typeof resp?.answer === "string" ? resp.answer : "";
+  return typeof resp?.answer === "string" && index === 0 ? resp.answer : "";
 }
 
 // Visit a file line by line in 256 KB chunks so a huge transcript never sits in memory whole.
@@ -142,16 +101,20 @@ function normalizeEvent(event, payload = {}, cwd = process.cwd()) {
       const tool = payload.tool_name;
       const input = payload.tool_input ?? {};
       if (tool === "AskUserQuestion") {
-        const q = input.questions?.[0] ?? input;
-        const options = (q.options ?? []).map((o) => clean(typeof o === "string" ? o : o?.label ?? ""));
-        return make("hitl_decision", { question: clean(q.question ?? ""), options, chosen: clean(firstAnswer(payload.tool_response)) });
+        const qs = Array.isArray(input.questions) ? input.questions : [input];
+        const evs = qs.map((q, i) => {
+          const text = String(q?.question ?? "");
+          const options = (q?.options ?? []).map((o) => clean(typeof o === "string" ? o : o?.label ?? ""));
+          return make("hitl_decision", { question: clean(text), options, chosen: clean(answerFor(payload.tool_response, text, i)) });
+        });
+        return evs.length === 0 ? null : evs.length === 1 ? evs[0] : evs;
       }
       if (tool === "ExitPlanMode") return make("plan_approved", { plan_summary: clean(input.plan ?? "") });
       if (tool === "Write" || tool === "Edit" || tool === "MultiEdit") {
         const file = input.file_path;
         if (typeof file !== "string" || !file || isEnvPath(file)) return null;
         const path = relPath(file, cwd);
-        return make("file_touch", { path, tool, is_dependency_file: DEP_FILES.test(path) });
+        return make("file_touch", { path, tool, is_dependency_file: DEPENDENCY_FILE.test(path) });
       }
       return null;
     }
@@ -161,11 +124,12 @@ function normalizeEvent(event, payload = {}, cwd = process.cwd()) {
 }
 
 function install({ lang = "en" } = {}) {
-  const { exists, data } = readSettings();
+  const p = claudeSettingsPath();
+  const { exists, data } = readJsonObject(p);
   let changed = false;
   data.hooks = data.hooks && typeof data.hooks === "object" ? data.hooks : {};
   for (const [eventName, matcher, arg] of HOOKS) {
-    if (data.hooks[eventName] !== undefined && !Array.isArray(data.hooks[eventName])) throw new SettingsUnparseable(claudeSettingsPath());
+    if (data.hooks[eventName] !== undefined && !Array.isArray(data.hooks[eventName])) throw new SettingsUnparseable(p);
     const arr = data.hooks[eventName] ?? [];
     const command = commandFor(arg);
     const group = arr.find((g) => Array.isArray(g?.hooks) && g.hooks.some(isOurs));
@@ -182,24 +146,17 @@ function install({ lang = "en" } = {}) {
     }
     data.hooks[eventName] = arr;
   }
-  if (changed) writeSettings(data, exists);
+  if (changed) writeJsonWithBackup(p, data, exists);
 
-  const skill = join(skillDir(), "SKILL.md");
-  const text = buildStaffPrompt(lang, { format: "skill" });
-  let skillChanged = true;
-  try { skillChanged = readFileSync(skill, "utf8") !== text; } catch {}
-  if (skillChanged) {
-    mkdirSync(skillDir(), { recursive: true });
-    writeFileSync(skill, text);
-  }
-  return { changed: changed || skillChanged, files: [claudeSettingsPath(), skill] };
+  const { skill, changed: skillChanged } = writeSkillFile(skillDir(), lang);
+  return { changed: changed || skillChanged, files: [p, skill] };
 }
 
 function uninstall() {
   let changed = false;
   const p = claudeSettingsPath();
   if (existsSync(p)) {
-    const { data } = readSettings();
+    const { data } = readJsonObject(p);
     if (data.hooks && typeof data.hooks === "object") {
       for (const eventName of Object.keys(data.hooks)) {
         const arr = data.hooks[eventName];
@@ -216,13 +173,33 @@ function uninstall() {
       }
       if (Object.keys(data.hooks).length === 0) delete data.hooks;
     }
-    if (changed) writeSettings(data, true);
+    if (changed) writeJsonWithBackup(p, data, true);
   }
-  if (existsSync(skillDir())) {
-    rmSync(skillDir(), { recursive: true, force: true });
-    changed = true;
-  }
+  if (removeSkillDir(skillDir())) changed = true;
   return { changed };
+}
+
+function inspect() {
+  const detected = existsSync(claudeDir());
+  const path = claudeSettingsPath();
+  const skill = existsSync(join(skillDir(), "SKILL.md"));
+  if (!existsSync(path)) return { detected, status: "not_installed", path, skill };
+  try {
+    const { data } = readJsonObject(path);
+    const cmds = [];
+    if (data.hooks && typeof data.hooks === "object") {
+      for (const arr of Object.values(data.hooks)) {
+        if (!Array.isArray(arr)) continue;
+        for (const g of arr) {
+          if (!Array.isArray(g?.hooks)) continue;
+          for (const h of g.hooks) if (isOurs(h)) cmds.push(h.command);
+        }
+      }
+    }
+    return { detected, path, skill, ...inspectHookCommands(cmds) };
+  } catch {
+    return { detected, status: "parse_error", path, skill };
+  }
 }
 
 // Edits belong to the repo that contains the edited file, which may differ from the
@@ -243,4 +220,5 @@ export default {
   normalizeEvent,
   install,
   uninstall,
+  inspect,
 };

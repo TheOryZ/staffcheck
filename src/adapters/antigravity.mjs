@@ -1,69 +1,24 @@
 import { homedir } from "node:os";
-import { join, dirname, relative, isAbsolute } from "node:path";
-import { fileURLToPath } from "node:url";
-import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, rmSync, renameSync } from "node:fs";
+import { join, isAbsolute } from "node:path";
+import { existsSync } from "node:fs";
 import { fastHead } from "../core/git.mjs";
-import { realPathLoose, repoRoot, repoRootOfPath } from "../core/paths.mjs";
+import { repoRootOfPath } from "../core/paths.mjs";
+import { DEPENDENCY_FILE } from "../core/risk.mjs";
 import { clean, isEnvPath } from "../core/sanitize.mjs";
-import { buildStaffPrompt } from "../prompts/staff-engineer.mjs";
+import { hookCommand } from "./bin.mjs";
+import { SettingsUnparseable, readJsonObject, writeJsonWithBackup, relPath, writeSkillFile, removeSkillDir, inspectHookCommands } from "./_shared.mjs";
 
 const NAME = "antigravity";
 const DEF = "staffcheck"; // the one hook definition we own inside hooks.json
-const BIN = fileURLToPath(new URL("../../bin/staffcheck.mjs", import.meta.url)).replace(/\\/g, "/");
 const MARK = `log --adapter ${NAME}`;
 const EDIT_TOOLS = new Set(["write_file", "edit_file"]);
 const MATCHER = "write_file|edit_file|ask_question";
-const DEP_FILES = /(^|\/)(package\.json|pyproject\.toml|go\.mod|Cargo\.toml|Dockerfile|[^/]+\.csproj)$/i;
 
 const geminiDir = () => join(process.env.STAFFCHECK_ANTIGRAVITY_HOME || homedir(), ".gemini");
 export const antigravityHooksPath = () => join(geminiDir(), "config", "hooks.json");
 const skillDir = () => join(geminiDir(), "config", "skills", "staffcheck");
-// Bare `node` first: Antigravity runs hooks through cmd.exe on Windows and sh elsewhere.
-const commandFor = (event) => `node "${BIN}" ${MARK} --event ${event}`;
+const commandFor = (event) => hookCommand(NAME, event);
 const isOurs = (def) => JSON.stringify(def ?? null).includes(MARK);
-
-class SettingsUnparseable extends Error {
-  constructor(path) {
-    super(`Cannot parse ${path}; refusing to modify it.`);
-    this.name = "SettingsUnparseable";
-  }
-}
-
-function readHooksFile() {
-  const p = antigravityHooksPath();
-  if (!existsSync(p)) return { exists: false, data: {} };
-  try {
-    const raw = readFileSync(p, "utf8").replace(/^﻿/, "");
-    if (!raw.trim()) return { exists: true, data: {} };
-    const data = JSON.parse(raw);
-    if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("not an object");
-    return { exists: true, data };
-  } catch {
-    throw new SettingsUnparseable(p);
-  }
-}
-
-function writeHooksFile(data, existed) {
-  const p = antigravityHooksPath();
-  mkdirSync(dirname(p), { recursive: true });
-  if (existed) {
-    const bak = p + ".staffcheck.bak";
-    if (!existsSync(bak)) copyFileSync(p, bak);
-  }
-  const tmp = `${p}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n");
-  renameSync(tmp, p);
-}
-
-function relPath(file, cwd) {
-  const root = repoRoot(cwd) ?? cwd;
-  let p = String(file);
-  if (isAbsolute(p)) {
-    const r = relative(root, realPathLoose(p));
-    if (r && !r.startsWith("..") && !isAbsolute(r)) p = r;
-  }
-  return p.replace(/\\/g, "/");
-}
 
 // The result is multi-line ("Created At: ...", "Duration: 25s", then "A1: ...", "A2: ..."):
 // only the A<n> lines are answers, keyed by question number.
@@ -102,7 +57,7 @@ function normalizeEvent(event, payload = {}, cwd = process.cwd()) {
     if (payload.error || typeof file !== "string" || !file || isEnvPath(file)) return null;
     const path = relPath(file, cwd);
     // Content, Target and Replacement are never read, so they cannot be stored.
-    return make("file_touch", { path, tool: name, is_dependency_file: DEP_FILES.test(path) });
+    return make("file_touch", { path, tool: name, is_dependency_file: DEPENDENCY_FILE.test(path) });
   }
   if (name === "ask_question") {
     const answers = answersOf(payload.result);
@@ -132,46 +87,58 @@ function resolveRepoDir(event, payload = {}, cwd = process.cwd()) {
 }
 
 function install({ lang = "en" } = {}) {
-  const { exists, data } = readHooksFile();
+  const p = antigravityHooksPath();
+  const { exists, data } = readJsonObject(p);
   const current = data[DEF];
-  if (current !== undefined && !isOurs(current)) throw new SettingsUnparseable(antigravityHooksPath());
+  if (current !== undefined && !isOurs(current)) throw new SettingsUnparseable(p);
   const wanted = {
     ...(current && typeof current.enabled === "boolean" ? { enabled: current.enabled } : {}),
     SessionStart: [{ type: "command", command: commandFor("session-start") }],
     PostToolUse: [{ matcher: MATCHER, hooks: [{ type: "command", command: commandFor("tool-use") }] }],
   };
-  let changed = JSON.stringify(current) !== JSON.stringify(wanted);
+  const changed = JSON.stringify(current) !== JSON.stringify(wanted);
   if (changed) {
     data[DEF] = wanted;
-    writeHooksFile(data, exists);
+    writeJsonWithBackup(p, data, exists);
   }
 
-  const skill = join(skillDir(), "SKILL.md");
-  const text = buildStaffPrompt(lang, { format: "skill" });
-  let skillChanged = true;
-  try { skillChanged = readFileSync(skill, "utf8") !== text; } catch {}
-  if (skillChanged) {
-    mkdirSync(skillDir(), { recursive: true });
-    writeFileSync(skill, text);
-  }
-  return { changed: changed || skillChanged, files: [antigravityHooksPath(), skill] };
+  const { skill, changed: skillChanged } = writeSkillFile(skillDir(), lang);
+  return { changed: changed || skillChanged, files: [p, skill] };
 }
 
 function uninstall() {
   let changed = false;
-  if (existsSync(antigravityHooksPath())) {
-    const { data } = readHooksFile();
+  const p = antigravityHooksPath();
+  if (existsSync(p)) {
+    const { data } = readJsonObject(p);
     if (isOurs(data[DEF])) {
       delete data[DEF];
-      writeHooksFile(data, true);
+      writeJsonWithBackup(p, data, true);
       changed = true;
     }
   }
-  if (existsSync(skillDir())) {
-    rmSync(skillDir(), { recursive: true, force: true });
-    changed = true;
-  }
+  if (removeSkillDir(skillDir())) changed = true;
   return { changed };
+}
+
+function inspect() {
+  const detected = existsSync(geminiDir());
+  const path = antigravityHooksPath();
+  const skill = existsSync(join(skillDir(), "SKILL.md"));
+  if (!existsSync(path)) return { detected, status: "not_installed", path, skill };
+  try {
+    const { data } = readJsonObject(path);
+    const def = data[DEF];
+    if (!def || !isOurs(def)) return { detected, status: "not_installed", path, skill };
+    const cmds = [];
+    for (const entry of Array.isArray(def.SessionStart) ? def.SessionStart : []) if (typeof entry?.command === "string") cmds.push(entry.command);
+    for (const group of Array.isArray(def.PostToolUse) ? def.PostToolUse : []) {
+      for (const h of Array.isArray(group?.hooks) ? group.hooks : []) if (typeof h?.command === "string") cmds.push(h.command);
+    }
+    return { detected, path, skill, ...inspectHookCommands(cmds) };
+  } catch {
+    return { detected, status: "parse_error", path, skill };
+  }
 }
 
 export default {
@@ -184,4 +151,5 @@ export default {
   normalizeEvent,
   install,
   uninstall,
+  inspect,
 };
