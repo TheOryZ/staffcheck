@@ -21,13 +21,14 @@ export default {
   normalizeEvent(event, payload, cwd) {},       // yerel kanca payload'ı -> NormalizedEvent | null
   install({ lang, cwd }) {},                    // tekrarlanabilir -> { changed, files }
   uninstall({ cwd }) {},                        // yalnızca install'ın eklediğini kaldırır -> { changed }
+  inspect({ cwd }) {},                          // isteğe bağlı: `staffcheck doctor` için sağlık bilgisi
 };
 ```
 
 1. Yerel olayları kanonik türlere eşleyin: `session_start`, `hitl_decision`, `plan_approved`, `file_touch`, `compact_snapshot`, `session_end`, `commit`. Her birinin `data` alanı için mevcut adaptörlere (`src/adapters/claude-code.mjs`) ve `src/core/telemetry.mjs` dosyasına bakın.
 2. Dosya içeriğini asla kaydetmeyin; dosya dokunuşlarında yalnızca yolu tutun (`.env*` dosyalarını `isEnvPath` ile düşürün).
 3. Dal ve sha'yı `src/core/git.mjs` içindeki `fastHead(cwd)` ile okuyun (süreç başlatmadan).
-4. `install`, ajanın ayarlarına birleştirmeli, geri kalan her şeyi korumalı, ilk değişiklikten önce yedek almalı, ayrıştırılamayan dosyaların üzerine yazmayı reddetmeli ve tekrarlanabilir olmalıdır. `buildStaffPrompt(lang, { format: "skill" | "rule" })` size yerelleştirilmiş Staff Engineer talimatlarını verir.
+4. Ayar birleştirme, yedek alma, bozuk JSON koruması ve `doctor` teşhislerinin tutarlı kalması için `src/adapters/_shared.mjs` (`readJsonObject`, `writeJsonWithBackup`, `relPath`, `writeSkillFile`, `removeSkillDir`, `inspectHookCommands`) ve `src/adapters/bin.mjs` (`hookCommand`) yardımcılarını kullanın. `buildStaffPrompt(lang, { format: "skill" | "rule" })` size yerelleştirilmiş Staff Engineer talimatlarını verir.
 5. Adaptörü `src/adapters/index.mjs` içine kaydedin ve testleri `test/adapters.test.mjs` yanına ekleyin (normalleştirme, güvenli birleştirme, tekrarlanabilirlik, temiz kaldırma).
 
 Örnek alınabilecek adaptörler: `claude-code`, `cursor` (kullanıcı seviyesinde kancalar; repo, isteğe bağlı `cwdOf`, `sessionId` ve `resolveRepoDir` kancalarıyla payload'dan bulunur). `antigravity`, araç olayları olan ajanlar için iyi bir örnektir (`hooks.json` içinde adlandırılmış tek bir tanım sahiplenir).

@@ -21,13 +21,14 @@ export default {
   normalizeEvent(event, payload, cwd) {},       // native hook payload -> NormalizedEvent | null
   install({ lang, cwd }) {},                    // idempotent -> { changed, files }
   uninstall({ cwd }) {},                        // removes only what install added -> { changed }
+  inspect({ cwd }) {},                          // optional: health info for `staffcheck doctor`
 };
 ```
 
 1. Map native events onto the canonical types: `session_start`, `hitl_decision`, `plan_approved`, `file_touch`, `compact_snapshot`, `session_end`, `commit`. See the existing adapters (`src/adapters/claude-code.mjs`) and `src/core/telemetry.mjs` for the `data` of each.
 2. Never record file contents; for file touches keep only the path (drop `.env*` via `isEnvPath`).
 3. Read branch and sha with `fastHead(cwd)` from `src/core/git.mjs` (no process spawn).
-4. `install` must merge into the agent's settings, preserve everything else, back up before the first change, refuse to overwrite unparseable files, and be idempotent. `buildStaffPrompt(lang, { format: "skill" | "rule" })` gives you the localized Staff Engineer instructions.
+4. Reuse the shared helpers in `src/adapters/_shared.mjs` (`readJsonObject`, `writeJsonWithBackup`, `relPath`, `writeSkillFile`, `removeSkillDir`, `inspectHookCommands`) and `src/adapters/bin.mjs` (`hookCommand`) so settings merging, backup creation, unparseable-file guards, and `doctor` diagnostics stay consistent. `buildStaffPrompt(lang, { format: "skill" | "rule" })` gives you the localized Staff Engineer instructions.
 5. Register it in `src/adapters/index.mjs` and add tests next to `test/adapters.test.mjs` (normalization, safe merge, idempotence, clean uninstall).
 
 Existing adapters to copy from: `claude-code`, `cursor` (user-level hooks, repo resolved from the payload via the optional `cwdOf`, `sessionId` and `resolveRepoDir` hooks). `antigravity` is a good model for agents with tool events (it owns one named definition inside `hooks.json`).
@@ -41,3 +42,5 @@ Existing adapters to copy from: `claude-code`, `cursor` (user-level hooks, repo 
 ## Pull requests
 
 Small, focused PRs with tests. Describe the user-visible behavior change. Please run `node --test` on your OS first; macOS/Linux reports are very welcome.
+
+You do not need to update Turkish documentation (`README.tr.md`, `CONTRIBUTING.tr.md`) in English PRs — maintainers keep doc translations in sync on a best-effort basis. For new CLI strings in `src/i18n/en.mjs`, add matching keys to `src/i18n/tr.mjs` (even English placeholders are fine if you don't speak Turkish, and maintainers will translate them).

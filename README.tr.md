@@ -31,9 +31,7 @@ Yapay zekâ ajanları kodu hızlı teslim eder, ama neyin neden karara bağland�
 ## Hızlı başlangıç
 
 ```bash
-git clone https://github.com/TheOryZ/staffcheck.git
-cd staffcheck
-npm link                      # ya da: node bin/staffcheck.mjs <komut>
+npm install -g staffcheck
 
 # makine başına bir kez, kullandığınız her ajan için (Türkçe check-in için --lang tr ekleyin):
 staffcheck install --agent claude-code     # kancalar + /staffcheck skill'i
@@ -46,6 +44,8 @@ staffcheck init --root ~/source/repos
 staffcheck status                          # tam olarak neyin neden izlendiğini gösterir
 staffcheck help                            # tüm komutlar, birer satır
 ```
+
+> `install` komutunu `npx` ile çalıştırmayın — kancalar kalıcı bir yerel binary yoluna ihtiyaç duyar ve `staffcheck install` geçici `npx`/`dlx` önbellek yollarını reddeder. Kaynak koddan kurmak için: `git clone https://github.com/TheOryZ/staffcheck.git && cd staffcheck && npm link`.
 
 Zaten açık olan ajan oturumlarını yeniden başlatın: kancalar oturum başında okunur. Düz `staffcheck install` Claude Code'u, ayrıca geçerli repoya git post-commit kancasını (repo `core.hooksPath` ayarlıyorsa, örn. husky, atlanır) kurar; Cursor ve Antigravity'yi ise yalnızca `~/.cursor` veya `~/.gemini` varsa ekler.
 
@@ -80,10 +80,11 @@ PDF dışa aktarma, kurulu bir Chrome, Chromium veya Edge'i başsız (headless) 
 | `init [--root [dizin]] [--recursive]` / `disable [--root [dizin]]` | Geçerli repo için ya da bir klasörün altındaki tüm repolar için (`--root`) takibi açar/kapatır |
 | `help [komut]` | Tüm komutları birer satırlık açıklamayla listeler; `help <komut>` (ya da `<komut> --help`) o komutun seçeneklerini gösterir |
 | `status` | Modu, izlenen klasörleri, dışarıda bırakılan repoları ve geçerli klasörün izlenip izlenmediğini gösterir |
+| `doctor [--repo yol]` | Kanca sağlığını, binary yollarını, skill dosyalarını ve son kaydedilen olayları kontrol eder |
 | `log --adapter <ad> --event <olay>` | Kancalar tarafından kullanılır. Yerel payload'ı stdin'den okur; her zaman 0 ile çıkar |
 | `collect [--pr\|--branch\|--weekly\|--since X] [--repo yol] [--lang]` | Check-in JSON'unu yazdırır (≤ ~28 KB) |
-| `mark-done [--sha]` | Bu dalın filigranını (watermark) ilerletir |
-| `export --format md\|html\|pdf\|adr --input dosya.json [--out] [--lang]` | Özeti, ADR'yi veya brief'i yazar |
+| `mark-done [--sha] [--repo yol]` | Bu dalın filigranını (watermark) ilerletir |
+| `export --format md\|html\|pdf\|adr --input dosya.json [--out] [--repo yol] [--lang]` | Özeti, ADR'yi veya brief'i yazar |
 
 Veri dizinini taşımak için `STAFFCHECK_HOME` ayarlayın. Yapılandırma `~/.staffcheck/config.json` içindedir: `lang`, `mode` (`opt-in` veya `all`; `all` makinedeki her depoyu izler ve bilerek komut satırından açılmaz), izlenen `roots` ve `enabled_repos` / `disabled_repos`. `staffcheck status` bunun okunabilir halidir.
 
@@ -91,11 +92,43 @@ Veri dizinini taşımak için `STAFFCHECK_HOME` ayarlayın. Yapılandırma `~/.s
 
 `collect`, **net** değişikliği karşılaştırır (`git diff -w`; geri alınan denemeler asla gündeme gelmez), gürültüyü eler (lockfile'lar, snapshot'lar, minify edilmiş ve ikili dosyalar, yalnızca boşluk değişiklikleri; şeffaflık için hepsi `excluded_summary` altında listelenir) ve her hunk'ı öncelik sırasına göre puanlar: **güvenlik/kimlik doğrulama** > **veri/kalıcılık** > **hata yönetimi/dayanıklılık** > **bağımlılıklar/altyapı** > **iş mantığı**. Çıktı ~28 KB'ı aşacaksa en düşük puanlı hunk'lar önce kırpılır ve `meta.truncated` işaretlenir.
 
+## 3 dakikalık bir check-in neye benzer?
+
+PR açmadan hemen önce **`/staffcheck`** yazın (ya da ajanınızdan `staffcheck` skill'ini çalıştırmasını isteyin). Tipik bir 2 turluk check-in şöyle görünür:
+
+```text
+Ajan (Tur 1 — Karar doğrulama):
+  feat/webhook-order-sync dalında sipariş önbelleği için bellek içi Map seçtiniz.
+  Buradaki temel ödünleşim neydi?
+  A) Redis'e göre daha düşük gecikme; ancak restart'ta veri kaybı ve kopyalar arası ayrışma
+  B) Yatay kopyalar arasında güçlü tutarlılık
+  C) Deploy sonrası kalıcı saklama
+  D) Farklı bir sebep / hatırlamıyorum
+
+Siz: D
+
+Ajan:
+  Sorun değil — bellek içi Map v1 için Redis eklemeden hızlı ve sade bir çözüm sunar,
+  ancak her yeniden başlatmada sıfırlanır ve birden fazla kopya arasında paylaşılmaz.
+
+Ajan (Tur 2 — Sessiz mikro karar · src/orders/cache.js:42):
+  • Webhook yüklerini saklayan, TTL veya üst sınırı olmayan bir bellek içi Map eklendi.
+  • Üretim riski: webhook yeniden deneme dalgalarında bellek sınırsız büyüyüp worker'ı OOM'a düşürebilir.
+  [Approve]  [Revise]  [Explain]
+
+Siz: Revise — merge öncesi 1.000 kayıt üst sınırı ekleyelim.
+```
+
+Sonunda ajan `staffcheck mark-done` çalıştırır, **PR'a hazır bir özet** ve `dosya:satır` referanslı bir **Düzeltme Listesi** verir; isterseniz sıralı bir **Mikro-ADR** (`docs/adr/0001-feat-webhook-order-sync.md`) ya da 2 sayfalık **Mühendislik Sahiplik Özeti** dışa aktarır:
+
+![Mühendislik Sahiplik Özeti önizlemesi](docs/images/ownership-brief.png)
+
 ## Kısaca check-in
 
 - **Karar doğrulama (1-2 tur):** onayladığınız bir karar hakkında çoktan seçmeli bir soru; *"başka bir gerekçe / hatırlamıyorum"* seçeneği sakin, 2 cümlelik bir açıklama getirir.
 - **Sessiz mikro kararlar (1-2 tur):** ajanın ne eklediği, üretim riski iki madde halinde, ardından `[Onayla]`, `[Revize et]` veya `[Açıkla]`. Karar vermediğiniz şeyler hakkında asla sorgulanmazsınız.
 - 24 saatten eski kararlar (`needs_priming`) için önce tek cümlelik bir hatırlatma yapılır.
+- **Deterministik sahiplik kapsamı:** raporlar LLM'in tahmin ettiği yüzdeler yerine karar sonuçlarınızdan türetilen kesin sayımları (`1/4 (%25) → 3/4 (%75)`) gösterir.
 
 ## Veri sözleşmeleri
 
@@ -105,11 +138,21 @@ JSON şekilleri (`NormalizedEvent`, `collect` çıktısı, check-in sonucu) kayn
 
 Telemetri yalnızca temizlenmiş yolları, olay türlerini, dal/sha bilgisini ve kısa, maskelenmiş metinleri (≤ 200 karakter) saklar: bir commit mesajının ilk satırı ile ajanınızla verdiğiniz kararların soruları ve cevapları. `.env*` dosyalarına dokunuşlar düşürülür, token/anahtar/parolalar maskelenir, dosya içerikleri asla yazılmaz. Maskeleme desen tabanlıdır, bu yüzden bir garanti değil, ek bir güvenlik ağı olarak düşünün.
 
-`staffcheck` kendisi ağ üzerinden hiçbir şey göndermez. Akılda tutulması gereken tek nokta: check-in çalıştırdığınızda ajanınız `collect` çıktısını (küçük, maskelenmiş fark parçaları, ≤ ~28 KB) okur; yani bu parçalar, ajanın zaten üzerinde çalıştığı kod gibi, o ajanın model sağlayıcısına gider. Yalnızca rahat olduğunuz klasörleri izleyin ve iş depolarını izlemeden önce işvereninizin politikasına bakın.
+`staffcheck` kendisi ağ üzerinden hiçbir şey göndermez. Akılda tutulması gereken tek nokta: check-in çalıştırdığınızda ajanınız `collect` çıktısını (küçük, maskelenmiş fark parçaları, ≤ ~28 KB) okur; yani bu parçalar, ajanın zaten üzerinde çalıştığı kod gibi, o ajanın model sağlayıcısına gider. Yalnızca rahat olduğunuz klasörleri izleyin ve iş depolarını izlemeden önce işvereninizin politikasına bakın. Güvenlik modeli ve zafiyet bildirimi için [SECURITY.md](SECURITY.md) dosyasına bakın.
+
+## Diğer ajanlarla kullanım (Codex CLI, Windsurf, Cline, OpenCode, Aider)
+
+Özel bir kanca adaptörü olmasa bile `staffcheck` git üzerinden tüm kodlama ajanlarıyla çalışır:
+
+1. `staffcheck init` (ya da `staffcheck init --root ~/source/repos`) ve isteğe bağlı `staffcheck install --agent git` çalıştırın.
+2. PR açmadan önce ajanınıza şunu söyleyin:
+   > *"`staffcheck collect --pr` çalıştır, en fazla 4 turda en kritik riskleri benimle gözden geçir (tek başına verdiğin sessiz kararlar için beni sınama — riski özetleyip Approve/Revise/Explain sun), sonunda `staffcheck mark-done` çalıştır ve bir PR özeti hazırla."*
+
+Kullandığınız ajan için yerleşik kanca desteği istiyorsanız [Ajan adaptörü talebi](https://github.com/TheOryZ/staffcheck/issues/new?template=agent_adapter.md) açabilir ya da [CONTRIBUTING.tr.md](CONTRIBUTING.tr.md) dosyasına bakabilirsiniz.
 
 ## Sorun giderme
 
-- **Hiçbir şey kaydedilmiyor:** depoda `staffcheck status` çalıştırın. Sonra ajan oturumunun `install`'dan *sonra* açıldığını kontrol edin (Antigravity: `agy`'yi yeniden başlatın).
+- **Hiçbir şey kaydedilmiyor:** depoda `staffcheck doctor` çalıştırın — kanca kurulumunu, binary yollarını, skill dosyalarını ve son olayları kontrol eder. Ajan oturumunun `install`'dan *sonra* açıldığından emin olun (Antigravity: `agy`'yi yeniden başlatın). Node sürümünüzü değiştirdiyseniz (`nvm`/`fnm`/`volta`), kanca yolunu yenilemek için `staffcheck install` komutunu tekrar çalıştırın.
 - **PowerShell `npm link` / `staffcheck` komutunu engelliyor:** bir kez `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` çalıştırın.
 - **İstemediğiniz bir depo izleniyor:** içinde `staffcheck disable` çalıştırın (`--root` kapsamındaki depolar için de çalışır).
 - **Her şeyi durdurmak için:** her ajan için `staffcheck uninstall`, `staffcheck disable --root <klasör>` ve `~/.staffcheck/` klasörünü silin (ya da `uninstall --purge-data`).
